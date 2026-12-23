@@ -108,7 +108,10 @@ public partial class SetPickerPopup : Popup
         return result;
     }
 
-    private async void OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    private void OnSelectionChanged(object? sender, SelectionChangedEventArgs e) =>
+        SafeAsync.Run(() => OnSelectionChangedAsync(e), "SetPicker.OnSelectionChanged");
+
+    private async Task OnSelectionChangedAsync(SelectionChangedEventArgs e)
     {
         if (e.CurrentSelection.Count == 0) return;
 

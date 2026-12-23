@@ -53,7 +53,10 @@ public partial class DeckDetailPage : ContentPage
     private void OnDeckPricePreferencesChanged(object? sender, EventArgs e) =>
         MainThread.BeginInvokeOnMainThread(() => _viewModel.OnPriceDisplayPreferencesChanged());
 
-    private async void OnDeckDetailMoreClicked(object? sender, EventArgs e)
+    private void OnDeckDetailMoreClicked(object? sender, EventArgs e) =>
+        SafeAsync.Run(OnDeckDetailMoreClickedAsync, "DeckDetail.OnDeckDetailMoreClicked");
+
+    private async Task OnDeckDetailMoreClickedAsync()
     {
         const string cancel = "Cancel";
         string pick = await DisplayActionSheetAsync(
@@ -148,10 +151,8 @@ public partial class DeckDetailPage : ContentPage
             await DisplayAlertAsync(UserMessages.DeckHubPictureSheetTitle, setResult.Message, "OK");
     }
 
-    private async void OnAddCardsClicked(object? sender, EventArgs e)
-    {
-        await OpenAddCardsModalAsync();
-    }
+    private void OnAddCardsClicked(object? sender, EventArgs e) =>
+        SafeAsync.Run(OpenAddCardsModalAsync, "DeckDetail.OnAddCardsClicked");
 
     private async Task OpenAddCardsModalAsync()
     {
@@ -172,7 +173,10 @@ public partial class DeckDetailPage : ContentPage
     }
 
     /// <summary>Header commander slot: choose when empty, otherwise view / change / remove.</summary>
-    private async void OnCommanderSlotTapped(object? sender, EventArgs e)
+    private void OnCommanderSlotTapped(object? sender, EventArgs e) =>
+        SafeAsync.Run(OnCommanderSlotTappedAsync, "DeckDetail.OnCommanderSlotTapped");
+
+    private async Task OnCommanderSlotTappedAsync()
     {
         if (_viewModel.HasNoCommander)
         {
@@ -250,7 +254,10 @@ public partial class DeckDetailPage : ContentPage
             _viewModel.ShowCardQuickDetailCommand.Execute(item);
     }
 
-    private async void OnRequestShowQuickDetail(DeckCardDisplayItem item)
+    private void OnRequestShowQuickDetail(DeckCardDisplayItem item) =>
+        SafeAsync.Run(() => OnRequestShowQuickDetailAsync(item), "DeckDetail.OnRequestShowQuickDetail");
+
+    private async Task OnRequestShowQuickDetailAsync(DeckCardDisplayItem item)
     {
         var uuids = _viewModel.GetOrderedUuidsForCurrentSection();
         if (uuids.Count == 0)

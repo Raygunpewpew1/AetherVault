@@ -156,8 +156,7 @@ public class CollectionRepository : ICollectionRepository
 
     public async Task<CollectionItem[]> GetCollectionAsync()
     {
-        await _db.ConnectionLock.WaitAsync();
-        try
+        return await _db.WithMtgReadAsync(async () =>
         {
             var rows = (await _db.MtgConnection.QueryAsync<CollectionGridJoinRow>(SqlQueries.CollectionGridLoad)).AsList();
             if (rows.Count == 0)
@@ -193,11 +192,7 @@ public class CollectionRepository : ICollectionRepository
             }
 
             return items;
-        }
-        finally
-        {
-            _db.ConnectionLock.Release();
-        }
+        });
     }
 
     /// <summary>Maps a slim SQL row to <see cref="Card"/> with only fields needed for collection grid, stats helper, and CSV export.</summary>
@@ -309,8 +304,7 @@ public class CollectionRepository : ICollectionRepository
         if (!_db.IsConnected)
             return null;
 
-        await _db.ConnectionLock.WaitAsync();
-        try
+        return await _db.WithMtgReadAsync(async () =>
         {
             var row = await _db.MtgConnection.QueryFirstOrDefaultAsync<CollectionStatsAggregateRow>(SqlQueries.CollectionStatsAggregates);
             if (row is null)
@@ -334,11 +328,7 @@ public class CollectionRepository : ICollectionRepository
                 stats.AvgCmc = row.TotalCmc / row.NonLandCount;
 
             return stats;
-        }
-        finally
-        {
-            _db.ConnectionLock.Release();
-        }
+        });
     }
 
     public async Task<bool> IsInCollectionAsync(string cardUuid) =>
@@ -505,8 +495,8 @@ public class CollectionRepository : ICollectionRepository
     }
 
     private Task WithCollectionConnectionAsync(Func<SqliteConnection, Task> action) =>
-        _db.WithConnectedAsync(() => action(_db.CollectionConnection));
+        _db.WithCollectionAsync(() => action(_db.CollectionConnection));
 
     private Task<T> WithCollectionConnectionAsync<T>(Func<SqliteConnection, Task<T>> action) =>
-        _db.WithConnectedAsync(() => action(_db.CollectionConnection));
+        _db.WithCollectionAsync(() => action(_db.CollectionConnection));
 }

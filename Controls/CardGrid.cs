@@ -588,7 +588,7 @@ public class CardGrid : ContentView
                 {
                     img = await _downloadService.DownloadImageDirectAsync(scryfallId);
                     if (img != null)
-                        _imageCache.AddToMemoryCache(cacheKey, img);
+                        img = _imageCache.AddToMemoryCache(cacheKey, img);
                 }
 
                 if (img != null)

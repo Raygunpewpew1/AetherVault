@@ -22,6 +22,8 @@ public class CardManager : IDisposable
     private CancellationTokenSource? _downloadCts;
     private readonly SemaphoreSlim _priceInitLock = new(1, 1);
     private readonly SemaphoreSlim _startupLock = new(1, 1);
+    /// <summary>Price DB stays closed until the startup update prompt is answered (or skipped).</summary>
+    private volatile bool _priceStartupAllowed;
 
     private double _cachedTotalValue;
     private DateTime _totalValueCacheExpiry = DateTime.MinValue;
@@ -123,6 +125,8 @@ public class CardManager : IDisposable
         Logger.LogStuff("Preparing for MTG database replacement.", LogLevel.Info);
         _imageService.CancelPendingDownloads();
         _ftsAvailable = null;
+        _priceStartupAllowed = false;
+        await StopPricesSubsystemAsync().ConfigureAwait(false);
 
         if (MainThread.IsMainThread)
             MtgDatabaseReplacing?.Invoke();
@@ -277,11 +281,17 @@ public class CardManager : IDisposable
     }
 
     /// <summary>
+    /// Allows price downloads after the startup card-database update prompt is resolved.
+    /// </summary>
+    public void AllowPriceStartup() => _priceStartupAllowed = true;
+
+    /// <summary>
     /// Initializes the price management system.
     /// </summary>
+
     public async Task InitializePricesAsync()
     {
-        if (!PricePreferences.PricesDataEnabled)
+        if (!PricePreferences.PricesDataEnabled || !_priceStartupAllowed)
             return;
 
         await _priceInitLock.WaitAsync();
@@ -307,6 +317,9 @@ public class CardManager : IDisposable
 
             _priceManager.CheckForUpdates();
             _priceManager.StartPeriodicCheck();
+
+            if (await _priceManager.HasPriceDataAsync())
+                OnPricesUpdated?.Invoke();
         }
         finally
         {
@@ -322,6 +335,12 @@ public class CardManager : IDisposable
         if (PricePreferences.PricesDataEnabled)
             return;
 
+        await StopPricesSubsystemAsync();
+    }
+
+    /// <summary>Stops price timers/downloads and closes the price database.</summary>
+    public async Task StopPricesSubsystemAsync()
+    {
         await _priceInitLock.WaitAsync();
         try
         {
@@ -340,7 +359,7 @@ public class CardManager : IDisposable
     /// </summary>
     public void NotifyAppResumedForPrices()
     {
-        if (!PricePreferences.PricesDataEnabled)
+        if (!PricePreferences.PricesDataEnabled || !_priceStartupAllowed)
             return;
 
         _ = Task.Run(async () =>

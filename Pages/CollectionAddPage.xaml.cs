@@ -1,3 +1,5 @@
+using AetherVault.Core;
+
 namespace AetherVault.Pages;
 
 public record CollectionAddResult(int NewQuantity, bool IsFoil, bool IsEtched);
@@ -90,7 +92,10 @@ public partial class CollectionAddPage : ContentPage
             ConfirmBtn.Text = "Add to Collection";
     }
 
-    private async void OnConfirmClicked(object? sender, EventArgs e)
+    private void OnConfirmClicked(object? sender, EventArgs e) =>
+        SafeAsync.Run(OnConfirmClickedAsync, "CollectionAdd.OnConfirmClicked");
+
+    private async Task OnConfirmClickedAsync()
     {
         var result = new CollectionAddResult(
             QuantitySelector.Quantity,
@@ -100,7 +105,10 @@ public partial class CollectionAddPage : ContentPage
         await Navigation.PopModalAsync();
     }
 
-    private async void OnCancelClicked(object? sender, EventArgs e)
+    private void OnCancelClicked(object? sender, EventArgs e) =>
+        SafeAsync.Run(OnCancelClickedAsync, "CollectionAdd.OnCancelClicked");
+
+    private async Task OnCancelClickedAsync()
     {
         _tcs.TrySetResult(null);
         await Navigation.PopModalAsync();

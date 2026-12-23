@@ -9,10 +9,13 @@ public static class PricePreferences
     private const string CollectionPriceDisplayEnabledKey = "collection_price_display_enabled";
     private const string SyncPendingKey = "prices_sync_pending";
 
-    /// <summary>When false, no MTGJSON price DB download/sync and no card price lookups.</summary>
+    /// <summary>
+    /// When false, no MTGJSON price DB download/sync and no card price lookups.
+    /// Default is off so the price database starts only after the user turns it on in Settings.
+    /// </summary>
     public static bool PricesDataEnabled
     {
-        get => Preferences.Default.Get(PricesDataEnabledKey, true);
+        get => Preferences.Default.Get(PricesDataEnabledKey, false);
         set => Preferences.Default.Set(PricesDataEnabledKey, value);
     }
 

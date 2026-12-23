@@ -28,5 +28,5 @@ public class TokenRepository : ITokenRepository
                 SqlQueries.SelectTokensBySetCode, new { setCode }));
 
     private Task<T> WithMtgConnectionAsync<T>(Func<Task<T>> action) =>
-        _db.WithConnectedAsync(action);
+        _db.WithMtgReadAsync(action);
 }

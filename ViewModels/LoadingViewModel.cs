@@ -215,46 +215,74 @@ public partial class LoadingViewModel : BaseViewModel
     /// </summary>
     private async Task CheckForUpdateAfterStartupAsync()
     {
-        var (updateAvailable, _, remoteVersion) = await CheckForUpdateSafeAsync();
-        if (!updateAvailable) return;
-
-        bool shouldUpdate = await MainThread.InvokeOnMainThreadAsync(() =>
-            _dialogService.DisplayAlertAsync(
-                UserMessages.UpdateAvailableTitle,
-                UserMessages.UpdateAvailableMessage(remoteVersion),
-                "Yes",
-                "No"));
-
-        if (!shouldUpdate) return;
-
-        // Stop singleton grids/queries before disconnect so ConnectionLock can drain safely.
-        await _cardManager.PrepareForMtgDatabaseReplacementAsync();
-
-        // Disconnect so ExtractDatabase can replace the file; keep the existing DB on disk until
-        // DownloadDatabaseAsync succeeds (atomic swap). Pending flag forces InitAsync to download
-        // even though MtgDatabaseExists — without deleting first, download failure still offers
-        // "use existing database" in StartDownloadAsync.
-        await _cardManager.DisconnectAsync();
-        AppDataManager.RequestPendingMtgDatabaseDownload();
-
-        // Navigate back to the loading screen — its OnAppearing will kick off the download flow.
-        // Await the dispatcher so the swap is applied before this method returns; BeginInvoke-only
-        // ordering was racy with lifecycle and could strand a fresh LoadingPage without a running InitAsync.
-        // Leave the shell before clearing tab Content. Android lays out the current Shell tab as soon
-        // as Content is nulled; ShellContent.GetOrCreateContent then throws
-        // "No Content found for ShellContent" and kills the process before the download starts.
-        await MainThread.InvokeOnMainThreadAsync(() =>
+        try
         {
-            if (Application.Current?.Windows.Count is not > 0)
+            var (updateAvailable, _, remoteVersion) = await CheckForUpdateSafeAsync();
+            if (!updateAvailable)
+            {
+                await StartPricesIfEnabledAsync();
                 return;
+            }
 
-            var window = Application.Current.Windows[0];
-            var oldShell = window.Page as AppShell;
-            window.Page = _serviceProvider.GetRequiredService<LoadingPage>();
+            bool shouldUpdate = await MainThread.InvokeOnMainThreadAsync(() =>
+                _dialogService.DisplayAlertAsync(
+                    UserMessages.UpdateAvailableTitle,
+                    UserMessages.UpdateAvailableMessage(remoteVersion),
+                    "Yes",
+                    "No"));
 
-            if (oldShell != null)
-                AppShell.DetachAllTabContent(oldShell);
-        });
+            if (!shouldUpdate)
+            {
+                await StartPricesIfEnabledAsync();
+                return;
+            }
+
+            // Stop singleton grids/queries and the price DB before disconnect so file handles
+            // are released and ConnectionLock can drain safely.
+            await _cardManager.PrepareForMtgDatabaseReplacementAsync();
+
+            // Disconnect so ExtractDatabase can replace the file; keep the existing DB on disk until
+            // DownloadDatabaseAsync succeeds (atomic swap). Pending flag forces InitAsync to download
+            // even though MtgDatabaseExists — without deleting first, download failure still offers
+            // "use existing database" in StartDownloadAsync.
+            await _cardManager.DisconnectAsync();
+            AppDataManager.RequestPendingMtgDatabaseDownload();
+
+            // Navigate back to the loading screen — its OnAppearing will kick off the download flow.
+            // Await the dispatcher so the swap is applied before this method returns; BeginInvoke-only
+            // ordering was racy with lifecycle and could strand a fresh LoadingPage without a running InitAsync.
+            // Leave the shell before clearing tab Content. Android lays out the current Shell tab as soon
+            // as Content is nulled; ShellContent.GetOrCreateContent then throws
+            // "No Content found for ShellContent" and kills the process before the download starts.
+            await MainThread.InvokeOnMainThreadAsync(() =>
+            {
+                if (Application.Current?.Windows.Count is not > 0)
+                    return;
+
+                var window = Application.Current.Windows[0];
+                var oldShell = window.Page as AppShell;
+                window.Page = _serviceProvider.GetRequiredService<LoadingPage>();
+
+                if (oldShell != null)
+                    AppShell.DetachAllTabContent(oldShell);
+            });
+        }
+        catch (Exception ex)
+        {
+            Logger.LogStuff($"Startup database update failed: {ex.GetType().Name}: {ex.Message}", LogLevel.Error);
+            Logger.LogStuff(ex.StackTrace ?? "", LogLevel.Error);
+            try
+            {
+                if (!_cardManager.DatabaseManager.IsConnected)
+                    await _cardManager.InitializeAsync();
+            }
+            catch (Exception reconnectEx)
+            {
+                Logger.LogStuff($"Reconnect after failed update prompt: {reconnectEx.Message}", LogLevel.Error);
+            }
+
+            await StartPricesIfEnabledAsync();
+        }
     }
 
     private async Task StartDownloadAsync()
@@ -407,6 +435,30 @@ public partial class LoadingViewModel : BaseViewModel
         // does not block or delay startup. Skip right after a successful in-app download.
         if (checkForUpdatesAfter)
             _ = CheckForUpdateAfterStartupAsync();
+        else
+            await StartPricesIfEnabledAsync();
+    }
+
+    /// <summary>
+    /// Opens the price database only after the user has opted in via Settings, and only after
+    /// the startup card-database update prompt is finished (or skipped).
+    /// </summary>
+    private async Task StartPricesIfEnabledAsync()
+    {
+        _cardManager.AllowPriceStartup();
+        if (!PricePreferences.PricesDataEnabled)
+            return;
+
+        try
+        {
+            await _cardManager.InitializePricesAsync();
+            if (PricePreferences.CollectionPriceDisplayEnabled)
+                await _cardManager.WarmCollectionPriceCachesAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogStuff($"Price startup failed: {ex.Message}", LogLevel.Warning);
+        }
     }
 
     /// <summary>

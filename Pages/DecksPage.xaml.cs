@@ -17,13 +17,16 @@ public partial class DecksPage : ContentPage
         BindingContext = viewModel;
     }
 
-    protected override async void OnAppearing()
+    protected override void OnAppearing()
     {
         base.OnAppearing();
-        await _viewModel.LoadDecksAsync();
+        SafeAsync.Run(() => _viewModel.LoadDecksAsync(), "Decks.OnAppearing");
     }
 
-    private async void OnNewDeckClicked(object? sender, EventArgs e)
+    private void OnNewDeckClicked(object? sender, EventArgs e) =>
+        SafeAsync.Run(OnNewDeckClickedAsync, "Decks.OnNewDeckClicked");
+
+    private async Task OnNewDeckClickedAsync()
     {
         var modal = _serviceProvider.GetRequiredService<CreateDeckPage>();
         await Navigation.PushModalAsync(modal);
@@ -35,12 +38,10 @@ public partial class DecksPage : ContentPage
         }
     }
 
-    private async void OnDeckListOverflowMenuRequested(object? sender, DeckEntity deck)
-    {
-        await ShowDeckOverflowMenuAsync(deck);
-    }
+    private void OnDeckListOverflowMenuRequested(object? sender, DeckEntity deck) =>
+        SafeAsync.Run(() => ShowDeckOverflowMenuAsync(deck), "Decks.OnDeckListOverflowMenuRequested");
 
-    private async void OnDeckTileOverflowClicked(object? sender, EventArgs e)
+    private void OnDeckTileOverflowClicked(object? sender, EventArgs e)
     {
         DeckEntity? deck = sender switch
         {
@@ -49,7 +50,7 @@ public partial class DecksPage : ContentPage
             _ => null
         };
         if (deck != null)
-            await ShowDeckOverflowMenuAsync(deck);
+            SafeAsync.Run(() => ShowDeckOverflowMenuAsync(deck), "Decks.OnDeckTileOverflowClicked");
     }
 
     private async Task ShowDeckOverflowMenuAsync(DeckEntity deck)
@@ -128,7 +129,10 @@ public partial class DecksPage : ContentPage
             await _viewModel.DeleteDeckAsync(deck);
     }
 
-    private async void OnDeckToolsClicked(object? sender, EventArgs e)
+    private void OnDeckToolsClicked(object? sender, EventArgs e) =>
+        SafeAsync.Run(OnDeckToolsClickedAsync, "Decks.OnDeckToolsClicked");
+
+    private async Task OnDeckToolsClickedAsync()
     {
         if (_viewModel.IsBusy)
             return;
@@ -187,7 +191,10 @@ public partial class DecksPage : ContentPage
             await _viewModel.ImportDeckFromPlainTextAsync(text);
     }
 
-    private async void OnDeckSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    private void OnDeckSelectionChanged(object? sender, SelectionChangedEventArgs e) =>
+        SafeAsync.Run(() => OnDeckSelectionChangedAsync(sender, e), "Decks.OnDeckSelectionChanged");
+
+    private async Task OnDeckSelectionChangedAsync(object? sender, SelectionChangedEventArgs e)
     {
         if (e.CurrentSelection?.FirstOrDefault() is DeckEntity deck)
             await _viewModel.DeckTappedCommand.ExecuteAsync(deck);

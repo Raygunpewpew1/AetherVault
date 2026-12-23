@@ -1,3 +1,4 @@
+using AetherVault.Core;
 using AetherVault.ViewModels;
 
 namespace AetherVault.Pages;
@@ -17,7 +18,10 @@ public partial class DeckAddCardsPage : ContentPage
     private void OnAddResultCardClicked(string cardUuid) => _addCardsVm.OnResultCardClicked(cardUuid);
 
     /// <summary>Strategy chip: pick a commander archetype for the suggestion engine.</summary>
-    private async void OnStrategyChipClicked(object? sender, EventArgs e)
+    private void OnStrategyChipClicked(object? sender, EventArgs e) =>
+        SafeAsync.Run(OnStrategyChipClickedAsync, "DeckAddCards.OnStrategyChipClicked");
+
+    private async Task OnStrategyChipClickedAsync()
     {
         const string cancel = "Cancel";
         string pick = await DisplayActionSheetAsync(
@@ -64,7 +68,10 @@ public partial class DeckAddCardsPage : ContentPage
         base.OnDisappearing();
     }
 
-    private async void OnDoneClicked(object? sender, EventArgs e)
+    private void OnDoneClicked(object? sender, EventArgs e) =>
+        SafeAsync.Run(OnDoneClickedAsync, "DeckAddCards.OnDoneClicked");
+
+    private async Task OnDoneClickedAsync()
     {
         _addCardsVm.ClearAddCardSearch();
 

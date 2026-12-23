@@ -1,3 +1,4 @@
+using AetherVault.Core;
 using AetherVault.Models;
 using AetherVault.Services;
 using AetherVault.ViewModels;
@@ -18,9 +19,14 @@ public partial class MtgJsonDecksPage : ContentPage
         BindingContext = viewModel;
     }
 
-    protected override async void OnAppearing()
+    protected override void OnAppearing()
     {
         base.OnAppearing();
+        SafeAsync.Run(OnAppearingAsync, "MtgJsonDecks.OnAppearing");
+    }
+
+    private async Task OnAppearingAsync()
+    {
 
 #if ANDROID
         var apiLevel = (int)Build.VERSION.SdkInt;
@@ -36,7 +42,10 @@ public partial class MtgJsonDecksPage : ContentPage
             await _viewModel.LoadDeckListAsync(false);
     }
 
-    private async void OnDeckSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    private void OnDeckSelectionChanged(object? sender, SelectionChangedEventArgs e) =>
+        SafeAsync.Run(() => OnDeckSelectionChangedAsync(sender, e), "MtgJsonDecks.OnDeckSelectionChanged");
+
+    private async Task OnDeckSelectionChangedAsync(object? sender, SelectionChangedEventArgs e)
     {
         if (e.CurrentSelection?.FirstOrDefault() is MtgJsonDeckListEntry entry)
         {

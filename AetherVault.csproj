@@ -22,7 +22,10 @@
 		<UseNativeAOTRuntime>false</UseNativeAOTRuntime>
 		
 
-		<EnableNETAnalyzers>false</EnableNETAnalyzers>
+		<EnableNETAnalyzers>true</EnableNETAnalyzers>
+		<AnalysisLevel>latest</AnalysisLevel>
+		<!-- Android-only TFM still reports CA1416 for MAUI APIs; keep other analyzer warnings visible. -->
+		<NoWarn>$(NoWarn);CA1416</NoWarn>
 		<ApplicationTitle>AetherVault</ApplicationTitle>
 
 		<ApplicationId>com.aethervault.mobile</ApplicationId>

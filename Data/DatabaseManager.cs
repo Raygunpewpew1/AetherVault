@@ -8,22 +8,40 @@ namespace AetherVault.Data;
 /// <summary>
 /// Thread-safe manager for the two SQLite databases: MTG (read-only card data) and Collection (read-write for user data).
 /// ConnectAsync opens both and attaches the collection DB to the MTG connection so queries can join across them (e.g. col.my_collection).
-/// All repository access goes through MTGConnection or CollectionConnection; never hold connections outside this class.
+/// MTG reads use a small pool so a slow search does not block collection writes. Never hold connections outside this class.
 /// </summary>
 public sealed class DatabaseManager : IDisposable
 {
     /// <summary>Bump when <see cref="MigrateCollectionSchemaAsync"/> gains new steps; persisted marker skips PRAGMA checks on warm connect.</summary>
     private const int CollectionSchemaVersion = 1;
     private const string CollectionSchemaMarkerFile = "collection_schema_version.txt";
+    private const int MtgReadPoolSize = 3;
 
     private SqliteConnection? _mtgConnection;
     private SqliteConnection? _collectionConnection;
-    private readonly SemaphoreSlim _connectionLock = new(1, 1);
+    private readonly MtgReadSlot[] _mtgReadSlots = CreateReadSlots();
+    private readonly AsyncLocal<SqliteConnection?> _borrowedMtgConnection = new();
+    private readonly SemaphoreSlim _lifecycleLock = new(1, 1);
+    private readonly SemaphoreSlim _collectionLock = new(1, 1);
     private volatile bool _isConnected;
     private bool _disposed;
 
     private const int MaxConnectionRetries = 3;
     private const int BusyTimeoutMs = 5000;
+
+    private sealed class MtgReadSlot
+    {
+        public SqliteConnection? Connection;
+        public readonly SemaphoreSlim Gate = new(1, 1);
+    }
+
+    private static MtgReadSlot[] CreateReadSlots()
+    {
+        var slots = new MtgReadSlot[MtgReadPoolSize];
+        for (int i = 0; i < slots.Length; i++)
+            slots[i] = new MtgReadSlot();
+        return slots;
+    }
 
     static DatabaseManager()
     {
@@ -36,7 +54,7 @@ public sealed class DatabaseManager : IDisposable
     /// </summary>
     public async Task<bool> ConnectAsync(string mtgDbPath, string collectionDbPath)
     {
-        await _connectionLock.WaitAsync();
+        await _lifecycleLock.WaitAsync();
         try
         {
             if (_isConnected) return true;
@@ -72,14 +90,10 @@ public sealed class DatabaseManager : IDisposable
                     if (_mtgConnection is null || _mtgConnection.State != System.Data.ConnectionState.Open)
                     {
                         _mtgConnection?.Dispose();
-                        _mtgConnection = CreateConnection(mtgDbPath, readOnly: true);
-                        await _mtgConnection.OpenAsync();
-                        await ConfigureConnectionAsync(_mtgConnection, isCollection: false);
-
-                        // Attach collection DB as "col" so queries on MTG connection can reference col.my_collection, col.Decks, etc.
-                        var escapedCollPath = collectionDbPath.Replace("'", "''");
-                        await AttachCollectionSchemaAsync(_mtgConnection, escapedCollPath);
+                        _mtgConnection = await OpenMtgReadConnectionAsync(mtgDbPath, collectionDbPath);
                     }
+
+                    await OpenMtgReadPoolAsync(mtgDbPath, collectionDbPath);
 
                     _isConnected = true;
                     return true;
@@ -97,15 +111,18 @@ public sealed class DatabaseManager : IDisposable
         }
         finally
         {
-            _connectionLock.Release();
+            _lifecycleLock.Release();
         }
     }
 
     /// <summary>
-    /// Gets the MTG database connection. Throws if not connected.
+    /// Gets the MTG database connection for the current read lease, or the primary connection.
+    /// Throws if not connected.
     /// </summary>
     public SqliteConnection MtgConnection =>
-        _mtgConnection ?? throw new InvalidOperationException("MTG database not connected.");
+        _borrowedMtgConnection.Value
+        ?? _mtgConnection
+        ?? throw new InvalidOperationException("MTG database not connected.");
 
     /// <summary>
     /// Gets the Collection database connection. Throws if not connected.
@@ -128,14 +145,22 @@ public sealed class DatabaseManager : IDisposable
     /// <summary>Close all connections.</summary>
     public void Disconnect()
     {
-        _connectionLock.Wait();
+        _lifecycleLock.Wait();
         try
         {
-            DisconnectInternal();
+            DrainLocksForDisconnect();
+            try
+            {
+                DisconnectInternal();
+            }
+            finally
+            {
+                ReleaseDrainLocks();
+            }
         }
         finally
         {
-            _connectionLock.Release();
+            _lifecycleLock.Release();
         }
     }
 
@@ -145,14 +170,22 @@ public sealed class DatabaseManager : IDisposable
     /// </summary>
     public async Task DisconnectAsync()
     {
-        await _connectionLock.WaitAsync();
+        await _lifecycleLock.WaitAsync();
         try
         {
-            DisconnectInternal();
+            await DrainLocksForDisconnectAsync();
+            try
+            {
+                DisconnectInternal();
+            }
+            finally
+            {
+                ReleaseDrainLocks();
+            }
         }
         finally
         {
-            _connectionLock.Release();
+            _lifecycleLock.Release();
         }
     }
 
@@ -170,58 +203,152 @@ public sealed class DatabaseManager : IDisposable
             dynamicParams.Add(name, value);
         }
 
-        await _collectionConnection!.ExecuteAsync(sql, dynamicParams);
+        await WithCollectionAsync(() => _collectionConnection!.ExecuteAsync(sql, dynamicParams));
     }
 
     /// <summary>
-    /// Provides the connection lock for external callers that need
-    /// to perform multiple operations atomically.
+    /// Collection-connection lock. Prefer <see cref="RunWithCollectionLockAsync{T}"/>.
     /// </summary>
-    public SemaphoreSlim ConnectionLock => _connectionLock;
+    public SemaphoreSlim ConnectionLock => _collectionLock;
 
     /// <summary>
-    /// Holds <see cref="ConnectionLock"/> for the duration of <paramref name="action"/>.
-    /// Callers are responsible for checking <see cref="IsConnected"/> when needed.
+    /// Holds the collection lock for the duration of <paramref name="action"/>.
     /// </summary>
-    public async Task<T> RunWithConnectionLockAsync<T>(Func<Task<T>> action)
+    public Task<T> RunWithConnectionLockAsync<T>(Func<Task<T>> action) =>
+        RunWithCollectionLockAsync(action);
+
+    /// <inheritdoc cref="RunWithConnectionLockAsync{T}"/>
+    public Task RunWithConnectionLockAsync(Func<Task> action) =>
+        RunWithCollectionLockAsync(action);
+
+    public async Task<T> RunWithCollectionLockAsync<T>(Func<Task<T>> action)
     {
-        await _connectionLock.WaitAsync();
+        await _collectionLock.WaitAsync();
         try
         {
             return await action();
         }
         finally
         {
-            _connectionLock.Release();
+            _collectionLock.Release();
         }
     }
 
-    /// <inheritdoc cref="RunWithConnectionLockAsync{T}"/>
-    public Task RunWithConnectionLockAsync(Func<Task> action) =>
-        RunWithConnectionLockAsync(async () =>
+    public Task RunWithCollectionLockAsync(Func<Task> action) =>
+        RunWithCollectionLockAsync(async () =>
         {
             await action();
             return true;
         });
 
     /// <summary>
-    /// Like <see cref="RunWithConnectionLockAsync{T}"/> but throws when the databases are not connected.
+    /// Like <see cref="RunWithCollectionLockAsync{T}"/> but throws when the databases are not connected.
     /// </summary>
     public Task<T> WithConnectedAsync<T>(Func<Task<T>> action) =>
-        RunWithConnectionLockAsync(async () =>
+        WithCollectionAsync(action);
+
+    /// <inheritdoc cref="WithConnectedAsync{T}"/>
+    public Task WithConnectedAsync(Func<Task> action) =>
+        WithCollectionAsync(action);
+
+    public Task<T> WithCollectionAsync<T>(Func<Task<T>> action) =>
+        RunWithCollectionLockAsync(async () =>
         {
             if (!IsConnected)
                 throw new InvalidOperationException("Database not connected.");
             return await action();
         });
 
-    /// <inheritdoc cref="WithConnectedAsync{T}"/>
-    public Task WithConnectedAsync(Func<Task> action) =>
-        WithConnectedAsync(async () =>
+    public Task WithCollectionAsync(Func<Task> action) =>
+        WithCollectionAsync(async () =>
         {
             await action();
             return true;
         });
+
+    /// <summary>
+    /// Borrows a pooled MTG read connection for the duration of <paramref name="action"/>.
+    /// Concurrent searches use different connections; disconnect waits until every lease is returned.
+    /// </summary>
+    public async Task<T> WithMtgReadAsync<T>(Func<Task<T>> action)
+    {
+        if (!IsConnected)
+            throw new InvalidOperationException("Database not connected.");
+
+        var slot = await RentMtgReadSlotAsync();
+        var previous = _borrowedMtgConnection.Value;
+        _borrowedMtgConnection.Value = slot.Connection;
+        try
+        {
+            if (!IsConnected || slot.Connection is null)
+                throw new InvalidOperationException("Database not connected.");
+            return await action();
+        }
+        finally
+        {
+            _borrowedMtgConnection.Value = previous;
+            slot.Gate.Release();
+        }
+    }
+
+    private async Task<SqliteConnection> OpenMtgReadConnectionAsync(string mtgDbPath, string collectionDbPath)
+    {
+        var connection = CreateConnection(mtgDbPath, readOnly: true);
+        await connection.OpenAsync();
+        await ConfigureConnectionAsync(connection, isCollection: false);
+        var escapedCollPath = collectionDbPath.Replace("'", "''");
+        await AttachCollectionSchemaAsync(connection, escapedCollPath);
+        return connection;
+    }
+
+    private async Task OpenMtgReadPoolAsync(string mtgDbPath, string collectionDbPath)
+    {
+        foreach (var slot in _mtgReadSlots)
+        {
+            if (slot.Connection is { State: ConnectionState.Open })
+                continue;
+
+            slot.Connection?.Dispose();
+            slot.Connection = await OpenMtgReadConnectionAsync(mtgDbPath, collectionDbPath);
+        }
+    }
+
+    private async Task<MtgReadSlot> RentMtgReadSlotAsync()
+    {
+        // Prefer a free slot; otherwise wait on the next slot in rotation.
+        foreach (var slot in _mtgReadSlots)
+        {
+            if (await slot.Gate.WaitAsync(0))
+                return slot;
+        }
+
+        var fallback = _mtgReadSlots[Environment.CurrentManagedThreadId % _mtgReadSlots.Length];
+        await fallback.Gate.WaitAsync();
+        return fallback;
+    }
+
+    private void DrainLocksForDisconnect()
+    {
+        _isConnected = false;
+        _collectionLock.Wait();
+        foreach (var slot in _mtgReadSlots)
+            slot.Gate.Wait();
+    }
+
+    private async Task DrainLocksForDisconnectAsync()
+    {
+        _isConnected = false;
+        await _collectionLock.WaitAsync();
+        foreach (var slot in _mtgReadSlots)
+            await slot.Gate.WaitAsync();
+    }
+
+    private void ReleaseDrainLocks()
+    {
+        foreach (var slot in _mtgReadSlots)
+            slot.Gate.Release();
+        _collectionLock.Release();
+    }
 
     private static SqliteConnection CreateConnection(string dbPath, bool readOnly)
     {
@@ -453,43 +580,34 @@ public sealed class DatabaseManager : IDisposable
     {
         _isConnected = false;
 
+        foreach (var slot in _mtgReadSlots)
+            CloseAndDispose(ref slot.Connection, "MTG read pool");
+
         // Close + dispose so the OS releases file handles before we replace AllPrintings.sqlite
         // (e.g. in-app DB update). A closed-but-not-disposed SqliteConnection can keep Android
         // from deleting/overwriting the DB during extract, causing a long stall or failure.
-        if (_mtgConnection != null)
-        {
-            try
-            {
-                if (_mtgConnection.State == ConnectionState.Open)
-                    _mtgConnection.Close();
-            }
-            catch (Exception ex)
-            {
-                Logger.LogStuff($"Disconnect: error closing MTG connection: {ex.Message}", LogLevel.Warning);
-            }
-            finally
-            {
-                _mtgConnection.Dispose();
-                _mtgConnection = null;
-            }
-        }
+        CloseAndDispose(ref _mtgConnection, "MTG");
 
-        if (_collectionConnection != null)
+        CloseAndDispose(ref _collectionConnection, "collection");
+    }
+
+    private static void CloseAndDispose(ref SqliteConnection? connection, string label)
+    {
+        if (connection == null) return;
+
+        try
         {
-            try
-            {
-                if (_collectionConnection.State == ConnectionState.Open)
-                    _collectionConnection.Close();
-            }
-            catch (Exception ex)
-            {
-                Logger.LogStuff($"Disconnect: error closing collection connection: {ex.Message}", LogLevel.Warning);
-            }
-            finally
-            {
-                _collectionConnection.Dispose();
-                _collectionConnection = null;
-            }
+            if (connection.State == ConnectionState.Open)
+                connection.Close();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogStuff($"Disconnect: error closing {label} connection: {ex.Message}", LogLevel.Warning);
+        }
+        finally
+        {
+            connection.Dispose();
+            connection = null;
         }
     }
 
@@ -498,8 +616,9 @@ public sealed class DatabaseManager : IDisposable
         if (_disposed) return;
         _disposed = true;
         DisconnectInternal();
-        _mtgConnection?.Dispose();
-        _collectionConnection?.Dispose();
-        _connectionLock.Dispose();
+        _lifecycleLock.Dispose();
+        _collectionLock.Dispose();
+        foreach (var slot in _mtgReadSlots)
+            slot.Gate.Dispose();
     }
 }

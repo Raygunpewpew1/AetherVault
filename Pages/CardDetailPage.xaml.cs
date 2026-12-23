@@ -1,3 +1,4 @@
+using AetherVault.Core;
 using AetherVault.Services;
 using AetherVault.Services.DeckBuilder;
 using AetherVault.ViewModels;
@@ -45,7 +46,7 @@ public partial class CardDetailPage : ContentPage
         Unloaded += (s, e) =>
         {
             SetSvgCache.SymbolsUpdated -= OnSetSymbolsUpdated;
-            _viewModel.Dispose();
+            _viewModel.Cleanup();
         };
         //   _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
     }
@@ -84,12 +85,15 @@ public partial class CardDetailPage : ContentPage
             await PlayFlipAvailableHighlightAsync();
     }
 
-    private async void ShowSwipeHintIfNeededAsync()
+    private void ShowSwipeHintIfNeededAsync()
     {
-        if (Preferences.Default.Get("SwipeHintShown", false)) return;
-        Preferences.Default.Set("SwipeHintShown", true);
-        SwipeHintLabel.Opacity = 1;
-        await SwipeHintLabel.FadeToAsync(0, 2500);
+        SafeAsync.Run(async () =>
+        {
+            if (Preferences.Default.Get("SwipeHintShown", false)) return;
+            Preferences.Default.Set("SwipeHintShown", true);
+            SwipeHintLabel.Opacity = 1;
+            await SwipeHintLabel.FadeToAsync(0, 2500);
+        }, "CardDetail.SwipeHint");
     }
 
     private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -145,7 +149,10 @@ public partial class CardDetailPage : ContentPage
         SetSvgCache.DrawSymbol(canvas, setCode, e.Info.Rect, rarityColor);
     }
 
-    private async void OnAddClicked(object? sender, EventArgs e)
+    private void OnAddClicked(object? sender, EventArgs e) =>
+        SafeAsync.Run(OnAddClickedAsync, "CardDetail.OnAddClicked");
+
+    private async Task OnAddClickedAsync()
     {
         int currentQty = await _viewModel.GetCollectionQuantityAsync();
 
@@ -164,7 +171,10 @@ public partial class CardDetailPage : ContentPage
         }
     }
 
-    private async void OnAddToDeckClicked(object? sender, EventArgs e)
+    private void OnAddToDeckClicked(object? sender, EventArgs e) =>
+        SafeAsync.Run(OnAddToDeckClickedAsync, "CardDetail.OnAddToDeckClicked");
+
+    private async Task OnAddToDeckClickedAsync()
     {
         var page = _serviceProvider.GetRequiredService<AddToDeckPage>();
         page.CardUuid = _viewModel.Card.Uuid;
@@ -188,15 +198,18 @@ public partial class CardDetailPage : ContentPage
         }
     }
 
-    private async void OnRemoveClicked(object? sender, EventArgs e)
+    private void OnRemoveClicked(object? sender, EventArgs e) =>
+        SafeAsync.Run(OnRemoveClickedAsync, "CardDetail.OnRemoveClicked");
+
+    private async Task OnRemoveClickedAsync()
     {
         bool confirm = await DisplayAlertAsync(UserMessages.RemoveTitle, UserMessages.RemoveFromCollectionMessage(_viewModel.Card.Name), "Yes", "No");
         if (confirm)
             _viewModel.RemoveFromCollectionCommand.Execute(null);
     }
 
-    private async void OnFlipClicked(object? sender, EventArgs e)
-        => await RunFlipFaceAnimationAsync();
+    private void OnFlipClicked(object? sender, EventArgs e) =>
+        SafeAsync.Run(RunFlipFaceAnimationAsync, "CardDetail.OnFlipClicked");
 
     private void OnSwipedLeft(object? sender, SwipedEventArgs e)
         => _ = HandleSwipeAsync(isNext: true);
@@ -263,11 +276,11 @@ public partial class CardDetailPage : ContentPage
         }
     }
 
-    private async void CardImageView_Touch(object? sender, SKTouchEventArgs e)
+    private void CardImageView_Touch(object? sender, SKTouchEventArgs e)
     {
-        if (e.ActionType == SKTouchAction.Released && _viewModel.HasMultipleFaces && !_flipAnimating)
-            await RunFlipFaceAnimationAsync();
         e.Handled = true;
+        if (e.ActionType == SKTouchAction.Released && _viewModel.HasMultipleFaces && !_flipAnimating)
+            SafeAsync.Run(RunFlipFaceAnimationAsync, "CardDetail.CardImageTouch");
     }
 
     private static SolidColorBrush ResolveAccentBrush()

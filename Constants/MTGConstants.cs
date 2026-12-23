@@ -72,7 +72,8 @@ public static partial class MtgConstants
 
     public const string ScryfallImageUrlFormat =
         "https://api.scryfall.com/cards/{0}?format=image&version={1}";
-    public const string ScryfallUserAgent = "MTGApp/2.0";
+    /// <summary>Scryfall requires a descriptive User-Agent that identifies the app.</summary>
+    public const string ScryfallUserAgent = "AetherVault/2.0 (https://github.com/Raygunpewpew1/AetherVault)";
 
     // ── Database Configuration ──────────────────────────────────────
 

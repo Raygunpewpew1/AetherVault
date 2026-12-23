@@ -29,8 +29,9 @@ public record LegalityItem(string Format, LegalityStatus Status)
 /// ViewModel for the card detail page (opened from search or collection). Loads full card data, images, multiple faces,
 /// legalities, rulings, and prices. CardGalleryContext provides the list of UUIDs for swipe-to-next/prev from the same result set.
 /// </summary>
-public partial class CardDetailViewModel : BaseViewModel, IDisposable
+public partial class CardDetailViewModel : BaseViewModel
 {
+    private int _imageLoadGeneration;
     private readonly CardManager _cardManager;
     private readonly CardGalleryContext _galleryContext;
     private readonly DeckSynergyNavigationContext _deckSynergyNavigationContext;
@@ -147,13 +148,12 @@ public partial class CardDetailViewModel : BaseViewModel, IDisposable
 
     public bool HasKeywordHelp => KeywordHelpRows.Count > 0;
 
-    public ICommand OpenLinkCommand => new Command<string>(async (url) =>
-    {
-        if (!string.IsNullOrEmpty(url) && Uri.TryCreate(url, UriKind.Absolute, out var uri))
+    public ICommand OpenLinkCommand => new Command<string>(url =>
+        SafeAsync.Run(async () =>
         {
-            await Launcher.OpenAsync(uri);
-        }
-    });
+            if (!string.IsNullOrEmpty(url) && Uri.TryCreate(url, UriKind.Absolute, out var uri))
+                await Launcher.OpenAsync(uri);
+        }, "CardDetail.OpenLink"));
 
     public bool HasRulings => Card?.Rulings != null && Card.Rulings.Count > 0;
 
@@ -192,23 +192,32 @@ public partial class CardDetailViewModel : BaseViewModel, IDisposable
         _cardManager.OnPricesUpdated += HandlePricesUpdated;
     }
 
-    private async void HandlePricesUpdated()
+    private void HandlePricesUpdated()
     {
-        if (Card != null && !string.IsNullOrEmpty(Card.Uuid))
+        SafeAsync.Run(async () =>
         {
-            await LoadPriceAsync();
-            MainThread.BeginInvokeOnMainThread(() =>
+            if (Card != null && !string.IsNullOrEmpty(Card.Uuid))
             {
-                OnPropertyChanged(nameof(CurrentFace)); // Triggers UI update
-                UpdateCardDetails();
-            });
-        }
+                await LoadPriceAsync();
+                MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    OnPropertyChanged(nameof(CurrentFace));
+                    UpdateCardDetails();
+                });
+            }
+        }, "CardDetail.HandlePricesUpdated");
     }
 
-    public void Dispose()
+    /// <summary>
+    /// Releases event subscriptions and native image memory. Named Cleanup so the DI container
+    /// does not treat this transient VM as <see cref="IDisposable"/> and keep every card-detail
+    /// instance alive until the app exits.
+    /// </summary>
+    public void Cleanup()
     {
+        Interlocked.Increment(ref _imageLoadGeneration);
         _cardManager.OnPricesUpdated -= HandlePricesUpdated;
-        GC.SuppressFinalize(this);
+        CardImage = null;
     }
 
     public async Task<int> GetCollectionQuantityAsync()
@@ -229,6 +238,7 @@ public partial class CardDetailViewModel : BaseViewModel, IDisposable
 
         IsBusy = true;
         var loadSucceeded = false;
+        Interlocked.Increment(ref _imageLoadGeneration);
 
         try
         {
@@ -487,10 +497,18 @@ public partial class CardDetailViewModel : BaseViewModel, IDisposable
         }
 
         var faceParam = GetCurrentImageFaceParam();
+        var expectedId = currentFace.ScryfallId;
+        var generation = Interlocked.Increment(ref _imageLoadGeneration);
 
-        var cached = await _cardManager.GetCachedCardImageAsync(currentFace.ScryfallId, MtgConstants.ImageSizeNormal, faceParam);
+        var cached = await _cardManager.GetCachedCardImageAsync(expectedId, MtgConstants.ImageSizeNormal, faceParam);
         if (cached != null)
         {
+            if (!IsImageLoadCurrent(generation, expectedId, faceParam))
+            {
+                cached.Dispose();
+                return;
+            }
+
             CardImage = cached;
             CardImageLoadFailed = false;
             return;
@@ -499,30 +517,22 @@ public partial class CardDetailViewModel : BaseViewModel, IDisposable
         CardImageLoadFailed = false;
         if (!awaitRemoteDownload)
         {
-            _cardManager.DownloadCardImageAsync(currentFace.ScryfallId, (image, success) =>
+            _cardManager.DownloadCardImageAsync(expectedId, (image, success) =>
             {
                 MainThread.BeginInvokeOnMainThread(() =>
-                {
-                    if (success && image != null)
-                        CardImage = image;
-                    else
-                        CardImageLoadFailed = true;
-                });
+                    ApplyDownloadedImage(generation, expectedId, faceParam, image, success));
             }, MtgConstants.ImageSizeNormal, faceParam);
             return;
         }
 
         var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _cardManager.DownloadCardImageAsync(currentFace.ScryfallId, (image, success) =>
+        _cardManager.DownloadCardImageAsync(expectedId, (image, success) =>
         {
             MainThread.BeginInvokeOnMainThread(() =>
             {
                 try
                 {
-                    if (success && image != null)
-                        CardImage = image;
-                    else
-                        CardImageLoadFailed = true;
+                    ApplyDownloadedImage(generation, expectedId, faceParam, image, success);
                 }
                 finally
                 {
@@ -531,6 +541,35 @@ public partial class CardDetailViewModel : BaseViewModel, IDisposable
             });
         }, MtgConstants.ImageSizeNormal, faceParam);
         await tcs.Task;
+    }
+
+    private bool IsImageLoadCurrent(int generation, string expectedId, string expectedFace) =>
+        CardImageLoadGuard.IsCurrent(
+            generation,
+            Volatile.Read(ref _imageLoadGeneration),
+            expectedId,
+            expectedFace,
+            CurrentFace.ScryfallId,
+            GetCurrentImageFaceParam());
+
+    private void ApplyDownloadedImage(int generation, string expectedId, string expectedFace, SKImage? image, bool success)
+    {
+        if (!IsImageLoadCurrent(generation, expectedId, expectedFace))
+        {
+            image?.Dispose();
+            return;
+        }
+
+        if (success && image != null)
+        {
+            CardImage = image;
+            CardImageLoadFailed = false;
+        }
+        else
+        {
+            image?.Dispose();
+            CardImageLoadFailed = true;
+        }
     }
 
     /// <summary>Advances to the next face and loads its image (awaiting download when needed). Used by card-detail flip animation.</summary>
@@ -572,7 +611,8 @@ public partial class CardDetailViewModel : BaseViewModel, IDisposable
 
     partial void OnCardImageChanging(SKImage? value)
     {
-        CardImage?.Dispose();
+        if (!ReferenceEquals(CardImage, value))
+            CardImage?.Dispose();
     }
 
     /// <summary>Scryfall CDN face query: <c>front</c> or <c>back</c>.</summary>

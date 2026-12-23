@@ -1,4 +1,5 @@
 using AetherVault.Controls;
+using AetherVault.Core;
 using AetherVault.Services;
 using AetherVault.Services.DeckBuilder;
 using AetherVault.ViewModels;
@@ -55,7 +56,10 @@ public partial class SearchPage : ContentPage
         CardGrid.OnSleep();
     }
 
-    private async void OnRecentSearchesTapped(object? sender, TappedEventArgs e)
+    private void OnRecentSearchesTapped(object? sender, TappedEventArgs e) =>
+        SafeAsync.Run(OnRecentSearchesTappedAsync, "Search.OnRecentSearchesTapped");
+
+    private async Task OnRecentSearchesTappedAsync()
     {
         if (_viewModel.RecentSearches.Count == 0)
             return;
@@ -78,7 +82,10 @@ public partial class SearchPage : ContentPage
     }
 
     /// <summary>Open card detail; set gallery context so swipe left/right shows adjacent search results.</summary>
-    private async void OnCardClicked(string uuid)
+    private void OnCardClicked(string uuid) =>
+        SafeAsync.Run(() => OnCardClickedAsync(uuid), "Search.OnCardClicked");
+
+    private async Task OnCardClickedAsync(string uuid)
     {
         _deckSynergyNavigationContext.Clear();
         _galleryContext.SetContext(CardGrid.GetAllUuids(), uuid);
@@ -86,7 +93,10 @@ public partial class SearchPage : ContentPage
     }
 
     /// <summary>Long-press: show action sheet to add to collection or to a deck.</summary>
-    private async void OnCardLongPressed(string uuid)
+    private void OnCardLongPressed(string uuid) =>
+        SafeAsync.Run(() => OnCardLongPressedAsync(uuid), "Search.OnCardLongPressed");
+
+    private async Task OnCardLongPressedAsync(string uuid)
     {
         var card = await _viewModel.GetCardDetailsAsync(uuid);
         if (card == null) return;

@@ -1,3 +1,4 @@
+using AetherVault.Core;
 using AetherVault.Services;
 using AetherVault.ViewModels;
 using CommunityToolkit.Maui;
@@ -30,7 +31,10 @@ public partial class SearchFiltersPage : ContentPage
         ViewModel.RequestClose += OnRequestClose;
     }
 
-    private async void OnRequestClose()
+    private void OnRequestClose() =>
+        SafeAsync.Run(OnRequestCloseAsync, "SearchFilters.OnRequestClose");
+
+    private async Task OnRequestCloseAsync()
     {
         ViewModel.RequestClose -= OnRequestClose;
         await Navigation.PopModalAsync();
@@ -42,7 +46,10 @@ public partial class SearchFiltersPage : ContentPage
         return base.OnBackButtonPressed();
     }
 
-    private async void OnSetFieldTapped(object? sender, TappedEventArgs e)
+    private void OnSetFieldTapped(object? sender, TappedEventArgs e) =>
+        SafeAsync.Run(OnSetFieldTappedAsync, "SearchFilters.OnSetFieldTapped");
+
+    private async Task OnSetFieldTappedAsync()
     {
         var sets = ViewModel.SetList.ToList();
         var currentIndex = ViewModel.SelectedSetIndex;

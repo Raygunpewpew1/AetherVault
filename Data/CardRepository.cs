@@ -455,9 +455,9 @@ public class CardRepository : ICardRepository
         });
 
     /// <summary>
-    /// Serializes MTG reads with <see cref="DatabaseManager.ConnectionLock"/> so
-    /// <see cref="DatabaseManager.DisconnectAsync"/> cannot dispose connections mid-query.
+    /// Borrows a pooled MTG read connection so searches can run alongside collection writes.
+    /// Disconnect waits until every borrowed connection is returned.
     /// </summary>
     private async Task<T> WithMtgConnectionAsync<T>(Func<Task<T>> action) =>
-        await _db.WithConnectedAsync(action);
+        await _db.WithMtgReadAsync(action);
 }
