@@ -35,32 +35,36 @@ public class ImageCacheService : IDisposable
 
     public async Task<SKImage?> GetImageAsync(string key, bool useFileCache = true)
     {
-        // 1. L1 Memory
-        if (_cache.TryGetValue(key, out var entry))
-        {
-            TouchLru(entry.Node);
-            return entry.Image;
-        }
+        var memory = GetMemoryImage(key);
+        if (memory != null)
+            return memory;
 
         // 2. L2 File Cache
         if (useFileCache)
         {
             var img = await _fileCache.GetImageAsync(key);
             if (img != null)
-            {
-                AddToMemoryCache(key, img);
-                return img;
-            }
+                return AddToMemoryCache(key, img);
         }
 
         return null;
     }
 
-    public void AddToMemoryCache(string key, SKImage image)
+    /// <summary>
+    /// Stores <paramref name="image"/> in the memory cache. If the key is already present,
+    /// disposes the unused incoming image and returns the cached instance.
+    /// </summary>
+    public SKImage AddToMemoryCache(string key, SKImage image)
     {
         lock (_lruLock)
         {
-            if (_cache.ContainsKey(key)) return;
+            if (_cache.TryGetValue(key, out var existing))
+            {
+                TouchLru(existing.Node);
+                if (!ReferenceEquals(existing.Image, image))
+                    image.Dispose();
+                return existing.Image;
+            }
 
             // Evict if full
             if (_cache.Count >= MaxMemoryImages)
@@ -69,10 +73,8 @@ public class ImageCacheService : IDisposable
                 if (first != null)
                 {
                     _lruList.RemoveFirst();
-                    // We remove from dictionary
                     if (_cache.TryRemove(first.Value, out var entry))
                     {
-                        // Dispose the evicted image
                         entry.Image.Dispose();
                     }
                 }
@@ -81,6 +83,7 @@ public class ImageCacheService : IDisposable
             var node = new LinkedListNode<string>(key);
             _lruList.AddLast(node);
             _cache[key] = (image, node);
+            return image;
         }
     }
 

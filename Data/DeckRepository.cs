@@ -51,7 +51,7 @@ public class DeckRepository : IDeckRepository
     {
         if (!_databaseManager.IsConnected) return;
 
-        await _databaseManager.RunWithConnectionLockAsync(async () =>
+        await _databaseManager.RunWithCollectionLockAsync(async () =>
         {
             await _databaseManager.CollectionConnection.ExecuteAsync(
                 SqlQueries.DeckUpdate,
@@ -92,7 +92,7 @@ public class DeckRepository : IDeckRepository
     {
         if (!_databaseManager.IsConnected) return null;
 
-        return await _databaseManager.RunWithConnectionLockAsync(() =>
+        return await _databaseManager.RunWithCollectionLockAsync(() =>
             _databaseManager.CollectionConnection.QueryFirstOrDefaultAsync<DeckEntity>(
                 SqlQueries.DeckGet,
                 new { Id = deckId }));
@@ -102,7 +102,7 @@ public class DeckRepository : IDeckRepository
     {
         if (!_databaseManager.IsConnected) return new List<DeckEntity>();
 
-        return await _databaseManager.RunWithConnectionLockAsync(async () =>
+        return await _databaseManager.RunWithCollectionLockAsync(async () =>
         {
             var result = await _databaseManager.CollectionConnection.QueryAsync<DeckEntity>(SqlQueries.DeckGetAll);
             return result.ToList();
@@ -170,7 +170,7 @@ public class DeckRepository : IDeckRepository
     {
         if (!_databaseManager.IsConnected) return new List<DeckCardEntity>();
 
-        return await _databaseManager.RunWithConnectionLockAsync(async () =>
+        return await _databaseManager.RunWithCollectionLockAsync(async () =>
         {
             var result = await _databaseManager.CollectionConnection.QueryAsync<DeckCardEntity>(
                 SqlQueries.DeckGetCards,
@@ -183,7 +183,7 @@ public class DeckRepository : IDeckRepository
     {
         if (!_databaseManager.IsConnected) return 0;
 
-        return await _databaseManager.RunWithConnectionLockAsync(() =>
+        return await _databaseManager.RunWithCollectionLockAsync(() =>
             _databaseManager.CollectionConnection.ExecuteScalarAsync<int>(
                 SqlQueries.DeckGetCardCount, new { DeckId = deckId }));
     }
@@ -252,7 +252,7 @@ public class DeckRepository : IDeckRepository
     }
 
     private Task<T> WithDeckTransactionAsync<T>(Func<SqliteConnection, SqliteTransaction, Task<T>> action) =>
-        _databaseManager.RunWithConnectionLockAsync(async () =>
+        _databaseManager.RunWithCollectionLockAsync(async () =>
         {
             var conn = _databaseManager.CollectionConnection;
             using var transaction = conn.BeginTransaction();

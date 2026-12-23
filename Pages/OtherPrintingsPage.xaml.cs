@@ -1,3 +1,4 @@
+using AetherVault.Core;
 using AetherVault.Models;
 using AetherVault.ViewModels;
 
@@ -40,7 +41,10 @@ public partial class OtherPrintingsPage : ContentPage
         return base.OnBackButtonPressed();
     }
 
-    private async void OnPrintingSelected(string? uuid)
+    private void OnPrintingSelected(string? uuid) =>
+        SafeAsync.Run(() => OnPrintingSelectedAsync(uuid), "OtherPrintings.OnPrintingSelected");
+
+    private async Task OnPrintingSelectedAsync(string? uuid)
     {
         _viewModel.PrintingSelected -= OnPrintingSelected;
         await Navigation.PopModalAsync();

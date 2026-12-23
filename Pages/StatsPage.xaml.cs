@@ -1,3 +1,4 @@
+using AetherVault.Core;
 using AetherVault.Services;
 using AetherVault.ViewModels;
 
@@ -30,10 +31,14 @@ public partial class StatsPage : ContentPage
         TotalValueLabel.IsVisible = coll;
     }
 
-    protected override async void OnAppearing()
+    protected override void OnAppearing()
     {
         base.OnAppearing();
+        SafeAsync.Run(OnAppearingAsync, "Stats.OnAppearing");
+    }
 
+    private async Task OnAppearingAsync()
+    {
         UpdatePriceRowVisibility();
 
         if (_viewModel.IsStatsStale)

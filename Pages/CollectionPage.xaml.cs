@@ -1,4 +1,5 @@
 using System.Windows.Input;
+using AetherVault.Core;
 using AetherVault.Services;
 using AetherVault.ViewModels;
 using CommunityToolkit.Mvvm.Input;
@@ -76,9 +77,14 @@ public partial class CollectionPage : ContentPage
             CollectionGrid.ForceRedraw();
     }
 
-    protected override async void OnAppearing()
+    protected override void OnAppearing()
     {
         base.OnAppearing();
+        SafeAsync.Run(OnAppearingAsync, "Collection.OnAppearing");
+    }
+
+    private async Task OnAppearingAsync()
+    {
         if (!_viewModel.IsCollectionEmpty)
             CollectionGrid.OnResume();
 
@@ -112,7 +118,10 @@ public partial class CollectionPage : ContentPage
         _viewModel.OnScrollChanged((float)e.ScrollY);
     }
 
-    private async void OnCardClicked(string uuid)
+    private void OnCardClicked(string uuid) =>
+        SafeAsync.Run(() => OnCardClickedAsync(uuid), "Collection.OnCardClicked");
+
+    private async Task OnCardClickedAsync(string uuid)
     {
         _deckSynergyNavigationContext.Clear();
         _galleryContext.SetContext(CollectionGrid.GetAllUuids(), uuid);
@@ -120,7 +129,10 @@ public partial class CollectionPage : ContentPage
         await Shell.Current.GoToAsync($"carddetail?uuid={uuid}");
     }
 
-    private async void OnCardLongPressed(string uuid)
+    private void OnCardLongPressed(string uuid) =>
+        SafeAsync.Run(() => OnCardLongPressedAsync(uuid), "Collection.OnCardLongPressed");
+
+    private async Task OnCardLongPressedAsync(string uuid)
     {
         var card = await _viewModel.GetCardDetailsAsync(uuid);
         if (card == null) return;
@@ -142,10 +154,8 @@ public partial class CollectionPage : ContentPage
         }
     }
 
-    private async void OnCardReorderRequested(int fromIndex, int toIndex)
-    {
-        await _viewModel.ReorderCollectionAsync(fromIndex, toIndex);
-    }
+    private void OnCardReorderRequested(int fromIndex, int toIndex) =>
+        SafeAsync.Run(() => _viewModel.ReorderCollectionAsync(fromIndex, toIndex), "Collection.OnCardReorderRequested");
 
     /// <summary>
     /// Overflow (⋯) menu — same actions as pre–shared-controls <c>OnCollectionMoreClicked</c>

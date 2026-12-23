@@ -1,3 +1,5 @@
+using AetherVault.Core;
+
 namespace AetherVault.Pages;
 
 public partial class PasteDecklistPage : ContentPage
@@ -11,7 +13,10 @@ public partial class PasteDecklistPage : ContentPage
 
     public Task<string?> WaitForTextAsync() => _tcs.Task;
 
-    private async void OnImportClicked(object? sender, EventArgs e)
+    private void OnImportClicked(object? sender, EventArgs e) =>
+        SafeAsync.Run(OnImportClickedAsync, "PasteDecklist.OnImportClicked");
+
+    private async Task OnImportClickedAsync()
     {
         var raw = DeckEditor.Text;
         if (string.IsNullOrWhiteSpace(raw))
@@ -26,7 +31,10 @@ public partial class PasteDecklistPage : ContentPage
         await Navigation.PopModalAsync();
     }
 
-    private async void OnCancelClicked(object? sender, EventArgs e)
+    private void OnCancelClicked(object? sender, EventArgs e) =>
+        SafeAsync.Run(OnCancelClickedAsync, "PasteDecklist.OnCancelClicked");
+
+    private async Task OnCancelClickedAsync()
     {
         _tcs.TrySetResult(null);
         await Navigation.PopModalAsync();

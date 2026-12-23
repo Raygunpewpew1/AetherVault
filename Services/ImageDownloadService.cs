@@ -23,7 +23,7 @@ public class ImageDownloadService : IDisposable
     private const int MinRequestIntervalMs = 120;
     private const int MaxWaitAttempts = 20;
     private const int WaitIntervalMs = 100;
-    private const int MaxRetries = 2;
+    private const int MaxRetries = 4;
 
     /// <summary>
     /// The file-based image cache.
@@ -289,6 +289,16 @@ public class ImageDownloadService : IDisposable
                 await Task.Delay(MinRequestIntervalMs); // Rate limiting
 
                 using var response = await SharedHttpClient.GetAsync(url);
+                if (HttpRetry.IsTooManyRequests(response.StatusCode))
+                {
+                    var delay = HttpRetry.GetDelay(response, attempt);
+                    Logger.LogStuff(
+                        $"Scryfall asked to slow down (HTTP 429) for {scryfallId}; waiting {delay.TotalMilliseconds:F0} ms.",
+                        LogLevel.Warning);
+                    await Task.Delay(delay);
+                    continue;
+                }
+
                 if (!response.IsSuccessStatusCode) continue;
 
                 var data = await response.Content.ReadAsByteArrayAsync();

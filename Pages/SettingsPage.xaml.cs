@@ -1,3 +1,4 @@
+using AetherVault.Core;
 using AetherVault.Services;
 using AetherVault.ViewModels;
 
@@ -100,7 +101,10 @@ public partial class SettingsPage : ContentPage
         CollectionPriceSwitch.IsEnabled = master;
     }
 
-    private async void OnPricesDataToggled(object? sender, ToggledEventArgs e)
+    private void OnPricesDataToggled(object? sender, ToggledEventArgs e) =>
+        SafeAsync.Run(() => OnPricesDataToggledAsync(e), "Settings.OnPricesDataToggled");
+
+    private async Task OnPricesDataToggledAsync(ToggledEventArgs e)
     {
         if (_initializingPricePrefSwitches)
             return;
@@ -124,6 +128,7 @@ public partial class SettingsPage : ContentPage
         {
             try
             {
+                _cardManager.AllowPriceStartup();
                 await _cardManager.InitializePricesAsync();
             }
             catch (Exception ex)
@@ -139,7 +144,10 @@ public partial class SettingsPage : ContentPage
         MainThread.BeginInvokeOnMainThread(UpdateStorageUi);
     }
 
-    private async void OnCollectionPriceToggled(object? sender, ToggledEventArgs e)
+    private void OnCollectionPriceToggled(object? sender, ToggledEventArgs e) =>
+        SafeAsync.Run(() => OnCollectionPriceToggledAsync(e), "Settings.OnCollectionPriceToggled");
+
+    private async Task OnCollectionPriceToggledAsync(ToggledEventArgs e)
     {
         if (_initializingPricePrefSwitches)
             return;
@@ -170,7 +178,10 @@ public partial class SettingsPage : ContentPage
         }
     }
 
-    private async void OnPriceVendorPickerChanged(object? sender, EventArgs e)
+    private void OnPriceVendorPickerChanged(object? sender, EventArgs e) =>
+        SafeAsync.Run(() => OnPriceVendorPickerChangedAsync(), "Settings.OnPriceVendorPickerChanged");
+
+    private async Task OnPriceVendorPickerChangedAsync()
     {
         if (_initializingPricePicker || PriceVendorPicker.SelectedIndex < 0 || PriceVendorPicker.SelectedIndex >= PriceVendorValues.Length)
             return;
@@ -178,9 +189,14 @@ public partial class SettingsPage : ContentPage
         await _statsViewModel.RefreshTotalValueAsync();
     }
 
-    protected override async void OnAppearing()
+    protected override void OnAppearing()
     {
         base.OnAppearing();
+        SafeAsync.Run(OnAppearingAsync, "Settings.OnAppearing");
+    }
+
+    private async Task OnAppearingAsync()
+    {
 
         if (_cardManager.DatabaseManager.IsConnected)
         {
@@ -237,7 +253,10 @@ public partial class SettingsPage : ContentPage
     private void OnCancelDownloadClicked(object? sender, EventArgs e) =>
         _cardManager.CancelDownload();
 
-    private async void OnClearCacheClicked(object? sender, EventArgs e)
+    private void OnClearCacheClicked(object? sender, EventArgs e) =>
+        SafeAsync.Run(OnClearCacheClickedAsync, "Settings.OnClearCacheClicked");
+
+    private async Task OnClearCacheClickedAsync()
     {
         bool confirm = await DisplayAlertAsync(UserMessages.ClearCacheTitle, UserMessages.ClearCacheMessage, "Yes", "No");
         if (!confirm) return;
@@ -248,7 +267,10 @@ public partial class SettingsPage : ContentPage
         UpdateStorageUi();
     }
 
-    private async void OnExportLogClicked(object? sender, EventArgs e)
+    private void OnExportLogClicked(object? sender, EventArgs e) =>
+        SafeAsync.Run(OnExportLogClickedAsync, "Settings.OnExportLogClicked");
+
+    private async Task OnExportLogClickedAsync()
     {
         try
         {

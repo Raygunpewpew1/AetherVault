@@ -87,7 +87,10 @@ public partial class CreateDeckPage : ContentPage
     /// <summary>Awaitable result: new deck ID, or null if cancelled.</summary>
     public Task<int?> WaitForResultAsync() => _tcs.Task;
 
-    private async void OnCreateClicked(object? sender, EventArgs e)
+    private void OnCreateClicked(object? sender, EventArgs e) =>
+        SafeAsync.Run(OnCreateClickedAsync, "CreateDeck.OnCreateClicked");
+
+    private async Task OnCreateClickedAsync()
     {
         var name = NameEntry.Text?.Trim() ?? "";
         if (string.IsNullOrEmpty(name))
@@ -114,7 +117,10 @@ public partial class CreateDeckPage : ContentPage
         }
     }
 
-    private async void OnCancelClicked(object? sender, EventArgs e)
+    private void OnCancelClicked(object? sender, EventArgs e) =>
+        SafeAsync.Run(OnCancelClickedAsync, "CreateDeck.OnCancelClicked");
+
+    private async Task OnCancelClickedAsync()
     {
         _tcs.TrySetResult(null);
         await Navigation.PopModalAsync();

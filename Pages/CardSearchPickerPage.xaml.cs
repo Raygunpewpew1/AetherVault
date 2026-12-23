@@ -1,3 +1,4 @@
+using AetherVault.Core;
 using AetherVault.Models;
 using AetherVault.Services;
 using AetherVault.ViewModels;
@@ -34,10 +35,8 @@ public partial class CardSearchPickerPage : ContentPage
         }));
     }
 
-    private async void OnFiltersTapped(object? sender, EventArgs e)
-    {
-        await _filtersOpener.OpenAsync(_viewModel, _cardManager);
-    }
+    private void OnFiltersTapped(object? sender, EventArgs e) =>
+        SafeAsync.Run(() => _filtersOpener.OpenAsync(_viewModel, _cardManager), "CardSearchPicker.OnFiltersTapped");
 
     protected override void OnAppearing()
     {
@@ -57,7 +56,10 @@ public partial class CardSearchPickerPage : ContentPage
         SearchBar.FiltersTapped -= OnFiltersTapped;
     }
 
-    private async void OnCardSelected(Card card)
+    private void OnCardSelected(Card card) =>
+        SafeAsync.Run(() => OnCardSelectedAsync(card), "CardSearchPicker.OnCardSelected");
+
+    private async Task OnCardSelectedAsync(Card card)
     {
         await Navigation.PopModalAsync();
 

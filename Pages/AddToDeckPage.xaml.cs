@@ -1,3 +1,4 @@
+using AetherVault.Core;
 using AetherVault.Models;
 using AetherVault.Services.DeckBuilder;
 
@@ -41,9 +42,14 @@ public partial class AddToDeckPage : ContentPage
         DeckPicker.SelectedItemChanged += (_, _) => UpdateConfirmText();
     }
 
-    protected override async void OnAppearing()
+    protected override void OnAppearing()
     {
         base.OnAppearing();
+        SafeAsync.Run(OnAppearingAsync, "AddToDeck.OnAppearing");
+    }
+
+    private async Task OnAppearingAsync()
+    {
         TitleLabel.Text = CardName;
         QuantitySelector.Quantity = _quantity;
         QuantitySelector.Minimum = 1;
@@ -60,7 +66,10 @@ public partial class AddToDeckPage : ContentPage
         UpdateQuantityUi();
     }
 
-    private async void OnQuantitySelectorEditRequested(object? sender, EventArgs e)
+    private void OnQuantitySelectorEditRequested(object? sender, EventArgs e) =>
+        SafeAsync.Run(OnQuantitySelectorEditRequestedAsync, "AddToDeck.OnQuantitySelectorEditRequested");
+
+    private async Task OnQuantitySelectorEditRequestedAsync()
     {
         string current = QuantitySelector.Quantity.ToString();
         string? input = await DisplayPromptAsync(
@@ -186,7 +195,10 @@ public partial class AddToDeckPage : ContentPage
         UpdateQuantityUi();
     }
 
-    private async void OnCreateDeckClicked(object? sender, EventArgs e)
+    private void OnCreateDeckClicked(object? sender, EventArgs e) =>
+        SafeAsync.Run(OnCreateDeckClickedAsync, "AddToDeck.OnCreateDeckClicked");
+
+    private async Task OnCreateDeckClickedAsync()
     {
         var modal = _serviceProvider.GetRequiredService<CreateDeckPage>();
         await Navigation.PushModalAsync(modal);
@@ -195,7 +207,10 @@ public partial class AddToDeckPage : ContentPage
             await LoadDecksAsync();
     }
 
-    private async void OnConfirmClicked(object? sender, EventArgs e)
+    private void OnConfirmClicked(object? sender, EventArgs e) =>
+        SafeAsync.Run(OnConfirmClickedAsync, "AddToDeck.OnConfirmClicked");
+
+    private async Task OnConfirmClickedAsync()
     {
         if (DeckPicker.SelectedItem is not string label)
         {
@@ -216,7 +231,10 @@ public partial class AddToDeckPage : ContentPage
         await Navigation.PopModalAsync();
     }
 
-    private async void OnCancelClicked(object? sender, EventArgs e)
+    private void OnCancelClicked(object? sender, EventArgs e) =>
+        SafeAsync.Run(OnCancelClickedAsync, "AddToDeck.OnCancelClicked");
+
+    private async Task OnCancelClickedAsync()
     {
         _tcs.TrySetResult(null);
         await Navigation.PopModalAsync();

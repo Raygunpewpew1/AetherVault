@@ -1,3 +1,4 @@
+using AetherVault.Core;
 using AetherVault.Services;
 using AetherVault.ViewModels;
 using System.ComponentModel;
@@ -24,9 +25,14 @@ public partial class LoadingPage : ContentPage
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
     }
 
-    protected override async void OnAppearing()
+    protected override void OnAppearing()
     {
         base.OnAppearing();
+        SafeAsync.Run(OnAppearingAsync, "Loading.OnAppearing");
+    }
+
+    private async Task OnAppearingAsync()
+    {
 
         // Android can deliver OnAppearing more than once; a second run would see TryBeginStartup==false
         // and return without work while the visible page never leaves the loading state.
