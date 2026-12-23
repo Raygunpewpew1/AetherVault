@@ -16,6 +16,7 @@ public partial class DecksViewModel : BaseViewModel
     private readonly DeckImporter _deckImporter;
     private readonly DeckUrlImporter _deckUrlImporter;
     private readonly DeckExporter _deckExporter;
+    private readonly IDialogService _dialogService;
     private bool _deckHubLayoutPrefLoaded;
 
     private const string PrefDeckHubLayoutMode = DeckHubLayoutDefaults.PreferenceKey;
@@ -38,12 +39,14 @@ public partial class DecksViewModel : BaseViewModel
         DeckBuilderService deckService,
         DeckImporter deckImporter,
         DeckUrlImporter deckUrlImporter,
-        DeckExporter deckExporter)
+        DeckExporter deckExporter,
+        IDialogService dialogService)
     {
         _deckService = deckService;
         _deckImporter = deckImporter;
         _deckUrlImporter = deckUrlImporter;
         _deckExporter = deckExporter;
+        _dialogService = dialogService;
         EnsureDeckHubLayoutPreferenceLoaded();
     }
 
@@ -221,13 +224,18 @@ public partial class DecksViewModel : BaseViewModel
             if (importResult.Warnings.Count > 0)
                 Logger.LogStuff($"{sourceLabel} import completed with {importResult.Warnings.Count} warnings. First: {importResult.Warnings[0]}", LogLevel.Warning);
 
+            if (importResult.UnresolvedCards.Count > 0)
+                Logger.LogStuff($"{sourceLabel} import: {importResult.UnresolvedCards.Count} unresolved cards. First: {importResult.UnresolvedCards[0]}", LogLevel.Warning);
+
             await RefreshDecksListAsync(updateStatusLineWithDeckCount: false);
-            MainThread.BeginInvokeOnMainThread(() =>
+            await MainThread.InvokeOnMainThreadAsync(async () =>
             {
-                StatusIsError = importResult.Errors.Count > 0;
-                StatusMessage = importResult.Errors.Count > 0
-                    ? UserMessages.ImportFailed(importResult.Errors[0])
-                    : UserMessages.ImportedDecksToast(importResult.ImportedDecks, importResult.ImportedCards);
+                StatusIsError = importResult.ImportedDecks == 0;
+                StatusMessage = ImportSummaryFormatter.DeckStatusLine(importResult, intoExistingDeck: false);
+
+                var details = ImportSummaryFormatter.DeckDetails(importResult);
+                if (details != null)
+                    await _dialogService.DisplayAlertAsync(StatusMessage, details, "OK");
             });
         }
         catch (Exception ex)

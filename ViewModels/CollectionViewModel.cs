@@ -20,6 +20,7 @@ public partial class CollectionViewModel : BaseViewModel, ISearchFilterTarget
     private readonly ISearchFiltersOpener _filtersOpener;
     private readonly IGridPriceLoadService _gridPriceLoadService;
     private readonly CollectionImporter _importer;
+    private readonly IDialogService _dialogService;
     private readonly CollectionExporter _exporter;
     private CardGrid? _grid;
     private CollectionItem[] _allItems = [];
@@ -178,13 +179,15 @@ public partial class CollectionViewModel : BaseViewModel, ISearchFilterTarget
         ISearchFiltersOpener filtersOpener,
         IGridPriceLoadService gridPriceLoadService,
         CollectionImporter importer,
-        CollectionExporter exporter)
+        CollectionExporter exporter,
+        IDialogService dialogService)
     {
         _cardManager = cardManager;
         _filtersOpener = filtersOpener;
         _gridPriceLoadService = gridPriceLoadService;
         _importer = importer;
         _exporter = exporter;
+        _dialogService = dialogService;
         ImportCollectionCommand = new AsyncRelayCommand(ImportCollectionAsync);
         ExportCollectionCommand = new AsyncRelayCommand(ExportCollectionAsync);
         RefreshCommand = new AsyncRelayCommand(RefreshAsync);
@@ -207,6 +210,7 @@ public partial class CollectionViewModel : BaseViewModel, ISearchFilterTarget
         };
 
         _cardManager.OnPricesUpdated += OnCardManagerPricesUpdated;
+        PricePreferences.PriceDisplayPreferencesChanged += OnPriceDisplayPreferencesChanged;
         _cardManager.MtgDatabaseReplacing += OnMtgDatabaseReplacing;
         _cardManager.MtgDatabaseReplaced += OnMtgDatabaseReplaced;
     }
@@ -234,6 +238,28 @@ public partial class CollectionViewModel : BaseViewModel, ISearchFilterTarget
     private void OnCardManagerPricesUpdated()
     {
         InvalidateSortUnitPriceCache();
+        MainThread.BeginInvokeOnMainThread(ReloadVisibleGridPrices);
+    }
+
+    private void OnPriceDisplayPreferencesChanged(object? sender, EventArgs e)
+    {
+        InvalidateSortUnitPriceCache();
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            if (_grid == null) return;
+            if (!PricePreferences.PricesDataEnabled || !PricePreferences.CollectionPriceDisplayEnabled)
+                _grid.ClearAllPrices();
+            else
+                ReloadVisibleGridPrices();
+        });
+    }
+
+    private void ReloadVisibleGridPrices()
+    {
+        if (_grid == null) return;
+        var (start, end) = _grid.GetVisibleRange();
+        if (end >= start && start >= 0)
+            _gridPriceLoadService.LoadVisiblePrices(_grid, start, end, isCollectionGrid: true);
     }
 
     private void InvalidateSortUnitPriceCache()
@@ -879,13 +905,21 @@ public partial class CollectionViewModel : BaseViewModel, ISearchFilterTarget
                 CollectionFilterEtchedOnly = false;
                 CollectionFilterMinQtyPickerIndex = 0;
                 OnPropertyChanged(nameof(FiltersButtonText));
-        OnPropertyChanged(nameof(ActiveFilterCount));
-        OnPropertyChanged(nameof(HasActiveFilters));
+                OnPropertyChanged(nameof(ActiveFilterCount));
+                OnPropertyChanged(nameof(HasActiveFilters));
+
+                StatusIsError = importResult.SuccessCount == 0;
+                StatusMessage = ImportSummaryFormatter.CollectionStatusLine(importResult);
+                var details = ImportSummaryFormatter.CollectionDetails(importResult);
+                if (details != null)
+                    await _dialogService.DisplayAlertAsync(StatusMessage, details, "OK");
             }
         }
         catch (Exception ex)
         {
             Logger.LogStuff($"Failed to import collection: {ex.Message}", LogLevel.Error);
+            StatusIsError = true;
+            StatusMessage = UserMessages.ImportFailed(ex.Message);
         }
         finally
         {

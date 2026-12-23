@@ -286,9 +286,13 @@ public partial class MtgJsonDecksViewModel : BaseViewModel
             }
 
             StatusMessage = UserMessages.StatusClear;
-            _toast?.Show(UserMessages.MtgJsonDeckImportedToast(deck.Name, result.CardsAdded));
+            var toast = UserMessages.MtgJsonDeckImportedToast(deck.Name, result.CardsAdded);
             if (result.MissingUuids.Count > 0)
-                Logger.LogStuff($"MTGJSON import: {result.MissingUuids.Count} UUIDs not in local DB.", LogLevel.Warning);
+            {
+                Logger.LogStuff($"MTGJSON import: {result.MissingUuids.Count} cards not in local DB. First: {result.MissingUuids[0]}", LogLevel.Warning);
+                toast += $" {result.MissingUuids.Count} card{(result.MissingUuids.Count == 1 ? "" : "s")} not found — try updating the card database.";
+            }
+            _toast?.Show(toast);
 
             await ShellDeckDetailNavigation.GoToAsync(result.DeckId);
         }

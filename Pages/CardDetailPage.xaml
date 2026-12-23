@@ -34,6 +34,16 @@
             <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
             <Setter Property="VerticalOptions" Value="Center" />
         </Style>
+        <Style x:Key="GalleryArrow" TargetType="Border">
+            <Setter Property="WidthRequest" Value="40" />
+            <Setter Property="HeightRequest" Value="40" />
+            <Setter Property="StrokeShape" Value="RoundRectangle 20" />
+            <Setter Property="StrokeThickness" Value="1" />
+            <Setter Property="Stroke" Value="#4A4A4A" />
+            <Setter Property="BackgroundColor" Value="#333333" />
+            <Setter Property="HorizontalOptions" Value="Center" />
+            <Setter Property="VerticalOptions" Value="Center" />
+        </Style>
         <Style x:Key="MetaPill" TargetType="Border">
             <Setter Property="BackgroundColor" Value="{StaticResource CardBackground}" />
             <Setter Property="StrokeThickness" Value="0" />
@@ -57,7 +67,35 @@
                     <VerticalStackLayout BackgroundColor="{StaticResource Surface}"
                                          Padding="16,20,16,14"
                                          Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto,*">
+                        <Border Grid.Column="0"
+                                Style="{StaticResource GalleryArrow}"
+                                IsVisible="{Binding HasPreviousCard}">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnPreviousCardTapped" />
+                            </Border.GestureRecognizers>
+                            <Label Text="‹"
+                                   FontSize="28"
+                                   Margin="0,-4,2,0"
+                                   HorizontalOptions="Center"
+                                   VerticalOptions="Center"
+                                   TextColor="{StaticResource TextPrimary}" />
+                        </Border>
+                        <Border Grid.Column="2"
+                                Style="{StaticResource GalleryArrow}"
+                                IsVisible="{Binding HasNextCard}">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnNextCardTapped" />
+                            </Border.GestureRecognizers>
+                            <Label Text="›"
+                                   FontSize="28"
+                                   Margin="2,-4,0,0"
+                                   HorizontalOptions="Center"
+                                   VerticalOptions="Center"
+                                   TextColor="{StaticResource TextPrimary}" />
+                        </Border>
                         <Border x:Name="CardArtChrome"
+                                Grid.Column="1"
                                 StrokeShape="RoundRectangle 14"
                                 StrokeThickness="0"
                                 HeightRequest="380"
@@ -100,6 +138,7 @@
                                 </Grid>
                             </Border>
                         </Border>
+                        </Grid>
 
                         <HorizontalStackLayout HorizontalOptions="Center"
                                                Spacing="8">
@@ -130,7 +169,7 @@
                         </HorizontalStackLayout>
 
                         <Label x:Name="SwipeHintLabel"
-                               Text="Swipe left or right to browse cards"
+                               Text="Swipe left or right to browse your results"
                                HorizontalOptions="Center"
                                FontSize="11"
                                Opacity="0"
@@ -532,6 +571,35 @@
                     FontSize="15"
                     Padding="14,0"
                     IsVisible="{Binding HasMultipleFaces}" />
+        </Grid>
+
+        <!-- Long-press zoom overlay -->
+        <Grid x:Name="ZoomOverlay"
+              Grid.RowSpan="3"
+              BackgroundColor="#F2000000"
+              IsVisible="False"
+              Opacity="0"
+              RowDefinitions="*,Auto">
+            <skia:SKCanvasView x:Name="ZoomCanvas"
+                               Margin="8"
+                               EnableTouchEvents="True"
+                               Touch="OnZoomCanvasTouch"
+                               PaintSurface="OnZoomCanvasPaint" />
+            <ActivityIndicator x:Name="ZoomLoadingIndicator"
+                               IsRunning="False"
+                               IsVisible="False"
+                               Color="{StaticResource Primary}"
+                               WidthRequest="28"
+                               HeightRequest="28"
+                               HorizontalOptions="End"
+                               VerticalOptions="Start"
+                               Margin="0,20,20,0" />
+            <Label Grid.Row="1"
+                   Text="Pinch to zoom · tap to close"
+                   FontSize="13"
+                   TextColor="{StaticResource TextSecondary}"
+                   HorizontalTextAlignment="Center"
+                   Margin="0,4,0,24" />
         </Grid>
 
     </Grid>

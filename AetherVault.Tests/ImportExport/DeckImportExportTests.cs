@@ -79,6 +79,86 @@ public class DeckImportExportTests
         Assert.Contains(cards, c => c.CardId == "uuidB" && c.Section == "Sideboard" && c.Quantity == 1);
     }
 
+    [Fact]
+    public async Task ImportCsv_ThirdPartyWithoutDeckNameColumn_ImportsSingleDeckWithBoards()
+    {
+        var (deckService, deckRepo, cardRepo) = CreateServices(
+            new Card { Uuid = "u-opt", Name = "Opt", CardType = "Instant", Text = "", Legalities = LegalEverywhere() },
+            new Card { Uuid = "u-shock", Name = "Shock", CardType = "Instant", Text = "", Legalities = LegalEverywhere() },
+            new Card { Uuid = "u-negate", Name = "Negate", CardType = "Instant", Text = "", Legalities = LegalEverywhere() });
+
+        var csv = string.Join("\n",
+        [
+            "Quantity,Name,Categories",
+            "4,Opt,\"Draw,Cantrip\"",
+            "2,Shock,Sideboard",
+            "1,Negate,Maybeboard",
+        ]);
+
+        var importer = new DeckImporter(deckService, cardRepo);
+        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(csv));
+        var result = await importer.ImportFromFileStreamAsync(stream, "Izzet Tempo.csv");
+
+        Assert.Equal(1, result.ImportedDecks);
+        Assert.Equal(1, result.SkippedCards);
+        Assert.Empty(result.UnresolvedCards);
+
+        var deck = (await deckRepo.GetAllDecksAsync()).Single();
+        Assert.Equal("Izzet Tempo", deck.Name);
+        var cards = await deckRepo.GetDeckCardsAsync(deck.Id);
+        Assert.Contains(cards, c => c.CardId == "u-opt" && c.Section == "Main" && c.Quantity == 4);
+        Assert.Contains(cards, c => c.CardId == "u-shock" && c.Section == "Sideboard" && c.Quantity == 2);
+        Assert.DoesNotContain(cards, c => c.CardId == "u-negate");
+    }
+
+    [Fact]
+    public async Task ImportIntoDeck_AddsToExistingDeck_InsteadOfCreatingNewOne()
+    {
+        var (deckService, deckRepo, cardRepo) = CreateServices(
+            new Card { Uuid = "u-opt", Name = "Opt", CardType = "Instant", Text = "", Legalities = LegalEverywhere() },
+            new Card { Uuid = "u-shock", Name = "Shock", CardType = "Instant", Text = "", Legalities = LegalEverywhere() });
+
+        int deckId = await deckService.CreateDeckAsync("Existing", DeckFormat.Standard, "");
+        await deckService.AddCardAsync(deckId, "u-opt", 2, "Main");
+
+        var importer = new DeckImporter(deckService, cardRepo);
+        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("2 Opt\n3 Shock\n"));
+        var result = await importer.ImportIntoDeckFromFileStreamAsync(deckId, stream, "more.txt");
+
+        Assert.Equal(0, result.ImportedDecks);
+        Assert.Equal(5, result.ImportedCards);
+        Assert.Single(await deckRepo.GetAllDecksAsync());
+
+        var cards = await deckRepo.GetDeckCardsAsync(deckId);
+        Assert.Contains(cards, c => c.CardId == "u-opt" && c.Quantity == 4);
+        Assert.Contains(cards, c => c.CardId == "u-shock" && c.Quantity == 3);
+    }
+
+    [Fact]
+    public async Task ImportCsv_StaleUuid_FallsBackToNameLookup()
+    {
+        var (deckService, deckRepo, cardRepo) = CreateServices(
+            new Card { Uuid = "u-opt", Name = "Opt", CardType = "Instant", Text = "", Legalities = LegalEverywhere() });
+
+        var csv = "Deck Name,Section,Quantity,Card UUID,Card Name\nOld,Main,4,uuid-from-old-db,Opt\n";
+        var importer = new DeckImporter(deckService, cardRepo);
+        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(csv));
+        var result = await importer.ImportCsvAsync(stream);
+
+        Assert.Empty(result.UnresolvedCards);
+        var deck = (await deckRepo.GetAllDecksAsync()).Single();
+        var cards = await deckRepo.GetDeckCardsAsync(deck.Id);
+        Assert.Contains(cards, c => c.CardId == "u-opt" && c.Quantity == 4);
+    }
+
+    private static (DeckBuilderService, InMemoryDeckRepository, FakeCardRepository) CreateServices(params Card[] cards)
+    {
+        var deckRepo = new InMemoryDeckRepository();
+        var cardRepo = new FakeCardRepository(cards.ToDictionary(c => c.Uuid, StringComparer.OrdinalIgnoreCase));
+        var deckService = new DeckBuilderService(deckRepo, new DeckValidator(cardRepo), cardRepo);
+        return (deckService, deckRepo, cardRepo);
+    }
+
     private sealed class InMemoryDeckRepository : IDeckRepository
     {
         private int _nextDeckId = 1;
@@ -309,7 +389,17 @@ public class DeckImportExportTests
         }
 
         public Task<IReadOnlyList<ImportLookupRow>> GetImportLookupRowsAsync() =>
-            Task.FromResult<IReadOnlyList<ImportLookupRow>>([]);
+            Task.FromResult<IReadOnlyList<ImportLookupRow>>(
+            [
+                .. _cards.Values.Select(c => new ImportLookupRow
+                    {
+                        Uuid = c.Uuid,
+                        Name = c.Name,
+                        SetCode = c.SetCode ?? "",
+                        Number = c.Number,
+                        ScryfallId = c.ScryfallId,
+                    })
+            ]);
 
         public Task<Card[]> SearchCardsAsync(string searchText, int limit = 100) => throw new NotImplementedException();
         public Task<Card[]> SearchAdvancedAsync(MtgSearchHelper searchHelper) => throw new NotImplementedException();

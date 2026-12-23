@@ -68,6 +68,20 @@ public partial class SettingsPage : ContentPage
             });
         };
 
+        _cardManager.OnPriceSyncProgress += (msg, pct) =>
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                if (!PricePreferences.PricesDataEnabled || string.IsNullOrWhiteSpace(msg)) return;
+                ShowPriceStatus(pct is > 0 and < 100 ? $"{msg} ({pct}%)" : msg);
+            });
+
+        _cardManager.OnPricesUpdated += () =>
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                if (PricePreferences.PricesDataEnabled && PriceStatusLabel.IsVisible)
+                    ShowPriceStatus(UserMessages.PricesUpToDate);
+            });
+
         _statsViewModel.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(StatsViewModel.Storage) or nameof(StatsViewModel.CacheStats))
@@ -92,6 +106,12 @@ public partial class SettingsPage : ContentPage
         {
             _initializingPricePrefSwitches = false;
         }
+    }
+
+    private void ShowPriceStatus(string message)
+    {
+        PriceStatusLabel.Text = message;
+        PriceStatusLabel.IsVisible = true;
     }
 
     private void UpdatePriceSectionVisibility()
@@ -123,9 +143,15 @@ public partial class SettingsPage : ContentPage
                 _initializingPricePrefSwitches = false;
             }
             await _cardManager.DisablePricesSubsystemAsync();
+            ShowPriceStatus(UserMessages.PricesTurnedOff);
+        }
+        else if (_cardManager.IsMtgDatabaseUpdating)
+        {
+            ShowPriceStatus(UserMessages.PricesWaitingForDatabase);
         }
         else
         {
+            ShowPriceStatus(UserMessages.PricesTurnedOn);
             try
             {
                 _cardManager.AllowPriceStartup();
@@ -153,6 +179,7 @@ public partial class SettingsPage : ContentPage
             return;
 
         PricePreferences.CollectionPriceDisplayEnabled = e.Value;
+        ShowPriceStatus(e.Value ? UserMessages.CollectionPricesShown : UserMessages.CollectionPricesHidden);
         UpdatePriceSectionVisibility();
         PricePreferences.NotifyPriceDisplayPreferencesChanged();
         await _statsViewModel.RefreshTotalValueAsync();
@@ -240,8 +267,14 @@ public partial class SettingsPage : ContentPage
     private static string FormatSize(long bytes) =>
         (bytes / (1024.0 * 1024.0)).ToString("F1") + " MB";
 
-    private void OnDownloadDbClicked(object? sender, EventArgs e)
+    private void OnDownloadDbClicked(object? sender, EventArgs e) =>
+        SafeAsync.Run(OnDownloadDbClickedAsync, "Settings.OnDownloadDbClicked");
+
+    private async Task OnDownloadDbClickedAsync()
     {
+        bool confirm = await DisplayAlertAsync(UserMessages.UpdateDatabaseTitle, UserMessages.UpdateDatabaseMessage, "Update", "Not now");
+        if (!confirm) return;
+
         ForceDbUpdateBtn.IsVisible = false;
         DownloadProgress.IsVisible = true;
         DownloadStatusLabel.IsVisible = true;

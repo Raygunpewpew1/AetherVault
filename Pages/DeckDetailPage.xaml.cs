@@ -277,10 +277,11 @@ public partial class DeckDetailPage : ContentPage
     private async Task ImportDeckCsvAsync()
     {
         if (_viewModel.Deck == null) return;
+        int deckId = _viewModel.Deck.Id;
 
         try
         {
-            var pick = await FilePickerHelper.PickDeckImportFileAsync("Select a deck file to import (CSV or TXT)");
+            var pick = await FilePickerHelper.PickDeckImportFileAsync("Select a deck file to add to this deck (CSV or TXT)");
             if (pick == null) return;
 
             _viewModel.IsBusy = true;
@@ -289,19 +290,21 @@ public partial class DeckDetailPage : ContentPage
 
             using var stream = await pick.OpenReadAsync();
             var importResult = await Task.Run(async () =>
-                await _deckImporter.ImportFromFileStreamAsync(stream, pick.FileName));
+                await _deckImporter.ImportIntoDeckFromFileStreamAsync(deckId, stream, pick.FileName));
 
             if (importResult.Errors.Count > 0)
                 Logger.LogStuff($"Deck import: {importResult.Errors.Count} errors. First: {importResult.Errors[0]}", LogLevel.Warning);
-            if (importResult.Warnings.Count > 0)
-                Logger.LogStuff($"Deck import: {importResult.Warnings.Count} warnings. First: {importResult.Warnings[0]}", LogLevel.Warning);
-
-            _viewModel.StatusIsError = importResult.Errors.Count > 0;
-            _viewModel.StatusMessage = importResult.Errors.Count > 0
-                ? UserMessages.ImportFailed(importResult.Errors[0])
-                : UserMessages.ImportedDecksToast(importResult.ImportedDecks, importResult.ImportedCards);
+            if (importResult.UnresolvedCards.Count > 0)
+                Logger.LogStuff($"Deck import: {importResult.UnresolvedCards.Count} unresolved. First: {importResult.UnresolvedCards[0]}", LogLevel.Warning);
 
             await _viewModel.ReloadAsync(preserveState: true);
+
+            _viewModel.StatusIsError = importResult.ImportedCards == 0;
+            _viewModel.StatusMessage = ImportSummaryFormatter.DeckStatusLine(importResult, intoExistingDeck: true);
+
+            var details = ImportSummaryFormatter.DeckDetails(importResult);
+            if (details != null)
+                await DisplayAlertAsync(_viewModel.StatusMessage, details, "OK");
         }
         catch (Exception ex)
         {

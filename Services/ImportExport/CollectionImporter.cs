@@ -52,7 +52,7 @@ public class CollectionImporter
         int countIdx = CsvImportHelpers.FindHeader(lowerHeaders, "count", "quantity", "qty", "amount", "reg qty");
         int setIdx = CsvImportHelpers.FindHeader(lowerHeaders,
             "edition", "edition (printing)", "set", "set code", "set name", "edition code");
-        int foilIdx = CsvImportHelpers.FindHeader(lowerHeaders, "foil", "is foil", "premium", "foil qty", "printing");
+        int foilIdx = CsvImportHelpers.FindHeader(lowerHeaders, "foil", "is foil", "premium", "foil qty", "printing", "finish");
         int scryfallIdx = CsvImportHelpers.FindHeader(lowerHeaders, "scryfall id", "scryfall_id");
         int numberIdx = CsvImportHelpers.FindHeader(lowerHeaders, "collector number", "card number", "number");
 
@@ -70,7 +70,7 @@ public class CollectionImporter
         int lineNumber = 1;
         while (await csv.ReadAsync())
         {
-            lineNumber++;
+            lineNumber = csv.Parser.Row;
 
             if (lineNumber % 250 == 0)
             {
@@ -98,15 +98,11 @@ public class CollectionImporter
             }
 
             int quantity = 1;
-            if (countIdx != -1)
+            if (countIdx != -1 && !CsvImportHelpers.TryParseQuantity(csv.GetField(countIdx), out quantity))
             {
-                var countStr = csv.GetField(countIdx)?.Trim();
-                if (!string.IsNullOrWhiteSpace(countStr))
-                {
-                    int.TryParse(countStr, out quantity);
-                }
+                result.Errors.Add($"Line {lineNumber}: quantity '{csv.GetField(countIdx)}' is not a number ({name ?? scryfallId})");
+                continue;
             }
-            if (quantity <= 0) continue;
 
             string? set = extractedSet;
             if (setIdx != -1)
@@ -133,9 +129,9 @@ public class CollectionImporter
                         isFoil = true;
                     }
                 }
-                else if (lowerHeaders[foilIdx] == "printing")
+                else if (lowerHeaders[foilIdx] is "printing" or "finish")
                 {
-                    // TCGplayer / ManaBox: "foil" or "etched"
+                    // TCGplayer / ManaBox "Printing", Archidekt "Finish": "foil", "etched", or "normal"
                     isFoil = foilVal == "foil";
                     isEtched = foilVal == "etched";
                 }
@@ -146,6 +142,9 @@ public class CollectionImporter
                     isFoil = !isEtched && (foilVal == "true" || foilVal == "yes" || foilVal == "1" || foilVal == "foil");
                 }
             }
+
+            // Decked Builder: "Reg Qty" may be 0 when every copy is foil.
+            if (quantity + foilQuantity <= 0) continue;
 
             var resolvedUuid = resolveSession.ResolveFromLookup(scryfallId, set, number, name);
             if (string.IsNullOrEmpty(resolvedUuid))

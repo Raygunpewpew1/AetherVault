@@ -19,6 +19,11 @@ public static class DeckTxtFormat
         @"\s+\[([A-Za-z0-9]{1,8})\]\s+(\S+)\s*$",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
+    // Bracketed upper-case set codes ("[C21]") are not categories.
+    private static readonly Regex TrailingDecoration = new(
+        @"\s*(?:\*(?<star>[A-Za-z]+)\*|\^[^\^]*\^|\[(?![A-Z0-9]{2,6}\])(?<cat>[^\]]*)\])\s*$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
     /// <summary>
     /// One parsed card line (section is normalized to Main / Sideboard / Commander).
     /// </summary>
@@ -29,24 +34,48 @@ public static class DeckTxtFormat
     /// </summary>
     /// <param name="text">Full file contents.</param>
     /// <param name="deckNameFromMetadata">If the file contains a leading <c>Name: ...</c> line, this receives that value.</param>
-    public static IReadOnlyList<Line> Parse(string text, out string? deckNameFromMetadata)
+    public static IReadOnlyList<Line> Parse(string text, out string? deckNameFromMetadata) =>
+        Parse(text, out deckNameFromMetadata, out _);
+
+    /// <param name="skippedLines">Card lines intentionally dropped (maybeboard / considering categories).</param>
+    public static IReadOnlyList<Line> Parse(string text, out string? deckNameFromMetadata, out int skippedLines)
     {
         deckNameFromMetadata = null;
+        skippedLines = 0;
         var rows = new List<Line>();
+        var blocks = new List<int>();
         var section = DeckCsvV1.Sections.Main;
-        var inTokensSection = false;
+        var skipSection = false;
         var seenFirstCardOrSection = false;
+        var inAboutBlock = false;
+        var sawExplicitSection = false;
+        int block = 0;
+        bool blockHasCards = false;
 
-        using var reader = new StringReader(text);
+        using var reader = new StringReader(text ?? "");
         string? raw;
         while ((raw = reader.ReadLine()) != null)
         {
             var line = raw.Trim();
             if (line.Length == 0)
+            {
+                if (blockHasCards)
+                {
+                    block++;
+                    blockHasCards = false;
+                }
                 continue;
+            }
 
             if (line.StartsWith("#", StringComparison.Ordinal) || line.StartsWith("//", StringComparison.Ordinal))
                 continue;
+
+            // MTG Arena export: "About" block followed by "Name <deck name>".
+            if (!seenFirstCardOrSection && line.Equals("About", StringComparison.OrdinalIgnoreCase))
+            {
+                inAboutBlock = true;
+                continue;
+            }
 
             if (!seenFirstCardOrSection &&
                 line.StartsWith("Name:", StringComparison.OrdinalIgnoreCase))
@@ -57,25 +86,101 @@ public static class DeckTxtFormat
                 continue;
             }
 
-            if (TryParseSectionHeader(line, out var newSection, out var isTokens))
+            if (inAboutBlock && line.StartsWith("Name ", StringComparison.OrdinalIgnoreCase))
+            {
+                deckNameFromMetadata = line["Name ".Length..].Trim();
+                if (deckNameFromMetadata.Length == 0)
+                    deckNameFromMetadata = null;
+                continue;
+            }
+
+            if (TryParseSectionHeader(line, out var newSection, out var isSkipped))
             {
                 seenFirstCardOrSection = true;
-                inTokensSection = isTokens;
+                inAboutBlock = false;
+                sawExplicitSection = true;
+                skipSection = isSkipped;
                 section = newSection;
                 continue;
             }
 
-            if (inTokensSection)
+            if (skipSection)
+            {
+                if (LooksLikeCardLine(line))
+                    skippedLines++;
                 continue;
+            }
 
             seenFirstCardOrSection = true;
+            inAboutBlock = false;
 
-            var parsed = ParseCardLine(line, section);
+            var parsed = ParseCardLine(line, section, out var explicitSection, out var skipped);
+            if (skipped)
+            {
+                skippedLines++;
+                continue;
+            }
+
             if (parsed != null)
+            {
+                sawExplicitSection |= explicitSection;
                 rows.Add(parsed);
+                blocks.Add(block);
+                blockHasCards = true;
+            }
         }
 
+        if (!sawExplicitSection)
+            ApplyBlankLineSections(rows, blocks);
+
         return rows;
+    }
+
+    private static bool LooksLikeCardLine(string line) => QuantityPrefix.IsMatch(line);
+
+    /// <summary>
+    /// Header-less lists (MTGO / Arena / Moxfield plain text) separate the sideboard or commander with a blank line.
+    /// 60-card style: small trailing block → Sideboard. 100-card style: a 1–2 card block at either end → Commander.
+    /// </summary>
+    private static void ApplyBlankLineSections(List<Line> rows, List<int> blocks)
+    {
+        if (rows.Count == 0) return;
+        int firstBlock = blocks[0];
+        int lastBlock = blocks[^1];
+        if (firstBlock == lastBlock) return;
+
+        int total = 0, firstQty = 0, lastQty = 0, firstCount = 0, lastCount = 0;
+        for (int i = 0; i < rows.Count; i++)
+        {
+            total += rows[i].Quantity;
+            if (blocks[i] == firstBlock) { firstQty += rows[i].Quantity; firstCount++; }
+            if (blocks[i] == lastBlock) { lastQty += rows[i].Quantity; lastCount++; }
+        }
+
+        bool commanderSized = total >= 95;
+        if (commanderSized && lastCount <= 2 && lastQty <= 2)
+        {
+            Reassign(lastBlock, DeckCsvV1.Sections.Commander);
+            return;
+        }
+
+        if (commanderSized && firstCount <= 2 && firstQty <= 2)
+        {
+            Reassign(firstBlock, DeckCsvV1.Sections.Commander);
+            return;
+        }
+
+        if (!commanderSized && lastQty <= 15 && total - lastQty >= 40)
+            Reassign(lastBlock, DeckCsvV1.Sections.Sideboard);
+
+        void Reassign(int targetBlock, string newSection)
+        {
+            for (int i = 0; i < rows.Count; i++)
+            {
+                if (blocks[i] == targetBlock)
+                    rows[i] = rows[i] with { Section = newSection };
+            }
+        }
     }
 
     private static bool TryParseSectionHeader(string line, out string normalizedSection, out bool isTokensSection)
@@ -126,9 +231,10 @@ public static class DeckTxtFormat
         }
 
         if (key.Equals("Maybeboard", StringComparison.OrdinalIgnoreCase) ||
-            key.Equals("Maybe", StringComparison.OrdinalIgnoreCase))
+            key.Equals("Maybe", StringComparison.OrdinalIgnoreCase) ||
+            key.Equals("Considering", StringComparison.OrdinalIgnoreCase))
         {
-            normalizedSection = DeckCsvV1.Sections.Sideboard;
+            isTokensSection = true;
             return true;
         }
 
@@ -166,8 +272,15 @@ public static class DeckTxtFormat
         return false;
     }
 
-    internal static Line? ParseCardLine(string line, string defaultSection)
+    internal static Line? ParseCardLine(string line, string defaultSection) =>
+        ParseCardLine(line, defaultSection, out _, out _);
+
+    /// <param name="explicitSection">True when the line itself names its section (SB:, CMDR:, Archidekt category).</param>
+    /// <param name="skipped">True when the line belongs to a board we don't import (maybeboard category).</param>
+    internal static Line? ParseCardLine(string line, string defaultSection, out bool explicitSection, out bool skipped)
     {
+        explicitSection = false;
+        skipped = false;
         line = line.Trim();
         if (line.Length == 0)
             return null;
@@ -177,17 +290,20 @@ public static class DeckTxtFormat
         if (line.StartsWith("SB:", StringComparison.OrdinalIgnoreCase))
         {
             section = DeckCsvV1.Sections.Sideboard;
+            explicitSection = true;
             line = line["SB:".Length..].Trim();
         }
         else if (line.StartsWith("SIDEBOARD:", StringComparison.OrdinalIgnoreCase))
         {
             section = DeckCsvV1.Sections.Sideboard;
+            explicitSection = true;
             line = line["SIDEBOARD:".Length..].Trim();
         }
         else if (line.StartsWith("CMDR:", StringComparison.OrdinalIgnoreCase) ||
                  line.StartsWith("COMMANDER:", StringComparison.OrdinalIgnoreCase))
         {
             section = DeckCsvV1.Sections.Commander;
+            explicitSection = true;
             var cut = line.StartsWith("CMDR:", StringComparison.OrdinalIgnoreCase) ? "CMDR:".Length : "COMMANDER:".Length;
             line = line[cut..].Trim();
         }
@@ -195,6 +311,39 @@ public static class DeckTxtFormat
         // MTGO-style foil marker
         if (line.StartsWith("*F*", StringComparison.OrdinalIgnoreCase))
             line = line[3..].Trim();
+
+        // Trailing decorations: Moxfield "*F*"/"*E*", Archidekt "^Have,#37d67a^" tags and "[Ramp]" / "[Commander{top}]" categories.
+        while (true)
+        {
+            var tagMatch = TrailingDecoration.Match(line);
+            if (!tagMatch.Success)
+                break;
+
+            if (tagMatch.Groups["star"].Value.Equals("CMDR", StringComparison.OrdinalIgnoreCase))
+            {
+                section = DeckCsvV1.Sections.Commander;
+                explicitSection = true;
+            }
+
+            var category = tagMatch.Groups["cat"];
+            if (category.Success)
+            {
+                var classified = DeckCsvV1.Sections.Classify(category.Value);
+                if (classified == null)
+                {
+                    skipped = true;
+                    return null;
+                }
+
+                if (classified != DeckCsvV1.Sections.Main)
+                {
+                    section = classified;
+                    explicitSection = true;
+                }
+            }
+
+            line = line[..tagMatch.Index].TrimEnd();
+        }
 
         var qtyMatch = QuantityPrefix.Match(line);
         int quantity = 1;

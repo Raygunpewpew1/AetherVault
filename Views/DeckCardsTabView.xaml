@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:controls="clr-namespace:AetherVault.Controls"
@@ -17,15 +17,16 @@
         <ScrollView Grid.Row="0"
                     Orientation="Horizontal"
                     HorizontalScrollBarVisibility="Never"
-                    Padding="12,8,12,4">
+                    Padding="16,4,16,8">
             <HorizontalStackLayout Spacing="8"
                                    BindableLayout.ItemsSource="{Binding NextSteps}">
                 <BindableLayout.ItemTemplate>
                     <DataTemplate x:DataType="vm:DeckNextStepItem">
                         <Border Padding="12,8"
                                 StrokeShape="RoundRectangle 16"
-                                StrokeThickness="0"
-                                BackgroundColor="{StaticResource CardBackground}">
+                                Stroke="{StaticResource FilterHairline}"
+                                StrokeThickness="1"
+                                BackgroundColor="{StaticResource Surface}">
                             <Border.Triggers>
                                 <DataTrigger TargetType="Border"
                                              Binding="{Binding IsReady}"
@@ -74,7 +75,7 @@
         <material:TextField Grid.Row="1"
                             Title="Find in deck…"
                             Text="{Binding DeckListFilterText, Mode=TwoWay}"
-                            Margin="12,0,12,4"
+                            Margin="16,0,16,4"
                             BackgroundColor="{StaticResource Surface}"
                             TextColor="{StaticResource TextPrimary}"
                             TitleColor="{StaticResource TextSecondary}"
@@ -93,171 +94,190 @@
                             HorizontalOptions="Fill">
                 <CollectionView.GroupHeaderTemplate>
                     <DataTemplate x:DataType="vm:DeckCardGroup">
-                        <Label Text="{Binding HeaderText}"
-                               FontSize="13"
-                               FontAttributes="Bold"
-                               TextColor="{StaticResource TextSecondary}"
-                               BackgroundColor="{StaticResource Background}"
-                               Padding="12,10,12,4" />
+                        <Grid ColumnDefinitions="*,Auto"
+                              Padding="16,18,16,6"
+                              BackgroundColor="{StaticResource Background}">
+                            <Label Text="{Binding GroupName}"
+                                   FontSize="16"
+                                   FontAttributes="Bold"
+                                   TextColor="{StaticResource TextPrimary}"
+                                   VerticalOptions="Center" />
+                            <Border Grid.Column="1"
+                                    BackgroundColor="{StaticResource CardBackground}"
+                                    StrokeThickness="0"
+                                    StrokeShape="RoundRectangle 10"
+                                    Padding="8,2"
+                                    VerticalOptions="Center">
+                                <Label Text="{Binding TotalQuantity}"
+                                       FontSize="12"
+                                       FontAttributes="Bold"
+                                       TextColor="{StaticResource TextSecondary}" />
+                            </Border>
+                        </Grid>
                     </DataTemplate>
                 </CollectionView.GroupHeaderTemplate>
                 <CollectionView.ItemTemplate>
                     <DataTemplate x:DataType="vm:DeckCardDisplayItem">
-                        <Border Margin="10,4"
-                                Padding="10,8"
-                                MinimumHeightRequest="56"
-                                Background="{Binding StripBackground}"
-                                StrokeShape="RoundRectangle 8"
-                                Stroke="Transparent"
-                                StrokeThickness="0">
-                            <Border.Triggers>
-                                <DataTrigger TargetType="Border"
+                        <Grid RowDefinitions="*,1"
+                              BackgroundColor="{StaticResource Background}">
+                            <Grid.Triggers>
+                                <DataTrigger TargetType="Grid"
                                              Binding="{Binding IsSelected}"
                                              Value="True">
-                                    <Setter Property="Stroke" Value="{StaticResource Accent}" />
-                                    <Setter Property="StrokeThickness" Value="2" />
+                                    <Setter Property="BackgroundColor" Value="#1F03DAC5" />
                                 </DataTrigger>
-                            </Border.Triggers>
+                            </Grid.Triggers>
                             <Grid ColumnDefinitions="Auto,*,Auto"
-                                  ColumnSpacing="10"
-                                  VerticalOptions="Center">
-                                <!-- Thumbnail + ⋯ actions -->
-                                <Grid Grid.Column="0"
-                                      WidthRequest="44"
-                                      HeightRequest="62"
-                                      VerticalOptions="Center">
-                                    <Border StrokeShape="RoundRectangle 5"
-                                            Stroke="{StaticResource CardBackground}"
-                                            StrokeThickness="1"
-                                            Padding="0">
-                                        <Grid>
-                                            <controls:CachedCardImage CardUuid="{Binding ImageId}"
-                                                                      ImageSize="small"
-                                                                      InputTransparent="True"
-                                                                      HorizontalOptions="Fill"
-                                                                      VerticalOptions="Fill" />
-                                            <ImageButton HorizontalOptions="Start"
-                                                    VerticalOptions="Start"
-                                                    Margin="1"
-                                                    WidthRequest="24"
-                                                    HeightRequest="24"
-                                                    Padding="4"
-                                                    CornerRadius="12"
-                                                    BackgroundColor="#99000000"
-                                                    Command="{Binding Source={RelativeSource AncestorType={x:Type pages:DeckDetailPage}}, Path=BindingContext.RequestDeckRowMenuCommand}"
-                                                    CommandParameter="{Binding .}"
-                                                    Source="{x:Static icons:Icons.Overflow}"
-                                                    Aspect="AspectFit"
-                                                    SemanticProperties.Hint="Move, remove, or card details">
-                                                <ImageButton.Behaviors>
-                                                    <toolkit:IconTintColorBehavior TintColor="White" />
-                                                </ImageButton.Behaviors>
-                                            </ImageButton>
-                                        </Grid>
-                                    </Border>
-                                </Grid>
+                                  ColumnSpacing="12"
+                                  Padding="16,8,8,8"
+                                  MinimumHeightRequest="64">
+                                <Border StrokeShape="RoundRectangle 4"
+                                        StrokeThickness="0"
+                                        BackgroundColor="{StaticResource CardBackground}"
+                                        WidthRequest="40"
+                                        HeightRequest="56"
+                                        VerticalOptions="Center">
+                                    <Border.Triggers>
+                                        <DataTrigger TargetType="Border"
+                                                     Binding="{Binding IsSelected}"
+                                                     Value="True">
+                                            <Setter Property="Stroke" Value="{StaticResource Primary}" />
+                                            <Setter Property="StrokeThickness" Value="2" />
+                                        </DataTrigger>
+                                    </Border.Triggers>
+                                    <controls:CachedCardImage CardUuid="{Binding ImageId}"
+                                                              ImageSize="small"
+                                                              InputTransparent="True" />
+                                </Border>
 
-                                <!-- Name / type / mana / owned -->
+                                <!-- Name / mana + type / owned + price -->
                                 <VerticalStackLayout Grid.Column="1"
-                                                     Spacing="2"
+                                                     Spacing="3"
                                                      VerticalOptions="Center">
                                     <Label Text="{Binding DisplayName}"
                                            TextColor="{StaticResource TextPrimary}"
-                                           FontSize="14"
+                                           FontSize="15"
+                                           FontAttributes="Bold"
                                            LineBreakMode="TailTruncation"
                                            MaxLines="1" />
-                                    <Label Text="{Binding CardTypeText}"
-                                           FontSize="11"
-                                           TextColor="{StaticResource TextSecondary}"
-                                           LineBreakMode="TailTruncation"
-                                           MaxLines="1" />
-                                    <HorizontalStackLayout Spacing="8">
+                                    <Grid ColumnDefinitions="Auto,*"
+                                          ColumnSpacing="6">
                                         <controls:ManaCostView InputTransparent="True"
                                                                ManaText="{Binding ManaCostText}"
-                                                               SymbolSize="12"
+                                                               SymbolSize="13"
                                                                VerticalOptions="Center" />
-                                        <Label Text="{Binding OwnedShortText}"
-                                               FontSize="11"
+                                        <Label Grid.Column="1"
+                                               Text="{Binding CardTypeText}"
+                                               FontSize="12"
                                                TextColor="{StaticResource TextSecondary}"
-                                               VerticalOptions="Center">
-                                            <Label.Triggers>
-                                                <DataTrigger TargetType="Label"
-                                                             Binding="{Binding IsOverCollection}"
-                                                             Value="True">
-                                                    <Setter Property="TextColor" Value="#FFB74D" />
-                                                </DataTrigger>
-                                            </Label.Triggers>
-                                        </Label>
-                                        <Label Text="{Binding DeckLinePriceDisplay}"
-                                               FontSize="11"
-                                               TextColor="{StaticResource Accent}"
-                                               VerticalOptions="Center"
-                                               IsVisible="{Binding Source={RelativeSource AncestorType={x:Type pages:DeckDetailPage}}, Path=BindingContext.ShowDeckRowPrices}" />
-                                    </HorizontalStackLayout>
+                                               LineBreakMode="TailTruncation"
+                                               MaxLines="1"
+                                               VerticalOptions="Center" />
+                                    </Grid>
+                                    <Label FontSize="11"
+                                           LineBreakMode="TailTruncation"
+                                           MaxLines="1">
+                                        <Label.FormattedText>
+                                            <FormattedString>
+                                                <Span Text="{Binding OwnedShortText}"
+                                                      TextColor="{StaticResource TextSecondary}" />
+                                                <Span Text="   " />
+                                                <Span Text="{Binding DeckLinePriceDisplay}"
+                                                      TextColor="{StaticResource Accent}" />
+                                            </FormattedString>
+                                        </Label.FormattedText>
+                                        <Label.Triggers>
+                                            <DataTrigger TargetType="Label"
+                                                         Binding="{Binding IsOverCollection}"
+                                                         Value="True">
+                                                <Setter Property="TextColor" Value="#FFB74D" />
+                                            </DataTrigger>
+                                        </Label.Triggers>
+                                    </Label>
                                 </VerticalStackLayout>
 
-                                <!-- Qty stepper (hidden for commander rows) -->
                                 <HorizontalStackLayout Grid.Column="2"
-                                                       Spacing="6"
-                                                       VerticalOptions="Center"
-                                                       IsVisible="{Binding ShowQuantityControls}">
-                                    <ImageButton Command="{Binding Source={RelativeSource AncestorType={x:Type pages:DeckDetailPage}}, Path=BindingContext.DecrementCardCommand}"
-                                            CommandParameter="{Binding .}"
-                                            BackgroundColor="{StaticResource Surface}"
-                                            WidthRequest="38"
-                                            HeightRequest="38"
-                                            Padding="10"
-                                            CornerRadius="8"
-                                            Source="{x:Static icons:Icons.Remove}"
-                                            Aspect="AspectFit"
-                                            SemanticProperties.Description="Decrease quantity">
-                                        <ImageButton.Behaviors>
-                                            <toolkit:IconTintColorBehavior TintColor="{StaticResource TextPrimary}" />
-                                        </ImageButton.Behaviors>
-                                    </ImageButton>
-                                    <Border BackgroundColor="{StaticResource Surface}"
-                                            Padding="6,3"
-                                            StrokeShape="RoundRectangle 6"
-                                            Stroke="Transparent"
+                                                       Spacing="2"
+                                                       VerticalOptions="Center">
+                                    <!-- Qty stepper (hidden for commander rows) -->
+                                    <Border BackgroundColor="{StaticResource CardBackground}"
+                                            StrokeThickness="0"
+                                            StrokeShape="RoundRectangle 18"
+                                            HeightRequest="36"
                                             VerticalOptions="Center"
-                                            MinimumWidthRequest="26">
-                                        <Label Text="{Binding DeckQtyLabel}"
-                                               TextColor="{StaticResource TextPrimary}"
-                                               FontSize="13"
-                                               FontAttributes="Bold"
-                                               HorizontalOptions="Center" />
+                                            IsVisible="{Binding ShowQuantityControls}">
+                                        <HorizontalStackLayout Spacing="0">
+                                            <ImageButton Command="{Binding Source={RelativeSource AncestorType={x:Type pages:DeckDetailPage}}, Path=BindingContext.DecrementCardCommand}"
+                                                         CommandParameter="{Binding .}"
+                                                         BackgroundColor="Transparent"
+                                                         WidthRequest="36"
+                                                         HeightRequest="36"
+                                                         Padding="10"
+                                                         Source="{x:Static icons:Icons.Remove}"
+                                                         Aspect="AspectFit"
+                                                         SemanticProperties.Description="Decrease quantity">
+                                                <ImageButton.Behaviors>
+                                                    <toolkit:IconTintColorBehavior TintColor="{StaticResource TextPrimary}" />
+                                                </ImageButton.Behaviors>
+                                            </ImageButton>
+                                            <Label Text="{Binding DeckQtyLabel}"
+                                                   TextColor="{StaticResource TextPrimary}"
+                                                   FontSize="14"
+                                                   FontAttributes="Bold"
+                                                   MinimumWidthRequest="16"
+                                                   HorizontalTextAlignment="Center"
+                                                   VerticalOptions="Center" />
+                                            <ImageButton Command="{Binding Source={RelativeSource AncestorType={x:Type pages:DeckDetailPage}}, Path=BindingContext.IncrementCardCommand}"
+                                                         CommandParameter="{Binding .}"
+                                                         BackgroundColor="Transparent"
+                                                         WidthRequest="36"
+                                                         HeightRequest="36"
+                                                         Padding="10"
+                                                         Source="{x:Static icons:Icons.Add}"
+                                                         Aspect="AspectFit"
+                                                         SemanticProperties.Description="Increase quantity">
+                                                <ImageButton.Behaviors>
+                                                    <toolkit:IconTintColorBehavior TintColor="{StaticResource Primary}" />
+                                                </ImageButton.Behaviors>
+                                            </ImageButton>
+                                        </HorizontalStackLayout>
                                     </Border>
-                                    <ImageButton Command="{Binding Source={RelativeSource AncestorType={x:Type pages:DeckDetailPage}}, Path=BindingContext.IncrementCardCommand}"
-                                            CommandParameter="{Binding .}"
-                                            BackgroundColor="{StaticResource Accent}"
-                                            WidthRequest="38"
-                                            HeightRequest="38"
-                                            Padding="10"
-                                            CornerRadius="8"
-                                            Source="{x:Static icons:Icons.Add}"
-                                            Aspect="AspectFit"
-                                            SemanticProperties.Description="Increase quantity">
+
+                                    <!-- Commander badge instead of stepper -->
+                                    <Border BackgroundColor="#2603DAC5"
+                                            StrokeThickness="0"
+                                            StrokeShape="RoundRectangle 18"
+                                            WidthRequest="36"
+                                            HeightRequest="36"
+                                            VerticalOptions="Center"
+                                            IsVisible="{Binding ShowQuantityControls, Converter={StaticResource InvertedBool}}">
+                                        <controls:TintedIcon Glyph="{x:Static icons:Icons.Crown}"
+                                                             Size="16"
+                                                             TintColor="{StaticResource Primary}"
+                                                             HorizontalOptions="Center"
+                                                             VerticalOptions="Center" />
+                                    </Border>
+
+                                    <ImageButton Command="{Binding Source={RelativeSource AncestorType={x:Type pages:DeckDetailPage}}, Path=BindingContext.RequestDeckRowMenuCommand}"
+                                                 CommandParameter="{Binding .}"
+                                                 BackgroundColor="Transparent"
+                                                 WidthRequest="36"
+                                                 HeightRequest="40"
+                                                 Padding="8"
+                                                 Source="{x:Static icons:Icons.Overflow}"
+                                                 Aspect="AspectFit"
+                                                 SemanticProperties.Description="Card actions"
+                                                 SemanticProperties.Hint="Move, remove, or card details">
                                         <ImageButton.Behaviors>
-                                            <toolkit:IconTintColorBehavior TintColor="Black" />
+                                            <toolkit:IconTintColorBehavior TintColor="{StaticResource TextSecondary}" />
                                         </ImageButton.Behaviors>
                                     </ImageButton>
                                 </HorizontalStackLayout>
-
-                                <!-- Commander badge instead of stepper -->
-                                <Border Grid.Column="2"
-                                        BackgroundColor="{StaticResource Accent}"
-                                        Padding="8,4"
-                                        StrokeShape="RoundRectangle 8"
-                                        Stroke="Transparent"
-                                        VerticalOptions="Center"
-                                        IsVisible="{Binding ShowQuantityControls, Converter={StaticResource InvertedBool}}">
-                                    <controls:TintedIcon Glyph="{x:Static icons:Icons.Crown}"
-                                                         Size="13"
-                                                         TintColor="Black"
-                                                         HorizontalOptions="Center" />
-                                </Border>
                             </Grid>
-                        </Border>
+                            <BoxView Grid.Row="1"
+                                     Color="{StaticResource FilterHairline}"
+                                     Margin="68,0,0,0" />
+                        </Grid>
                     </DataTemplate>
                 </CollectionView.ItemTemplate>
                 <CollectionView.Footer>

@@ -34,6 +34,13 @@ public class DeckImportFormatSnifferTests
     }
 
     [Fact]
+    public void DetectFormat_NoExtension_ThirdPartyCsvHeader_IsCsv()
+    {
+        var ms = new MemoryStream(Encoding.UTF8.GetBytes("Quantity,Name,Finish,Edition Code\n"));
+        Assert.Equal(DeckImportFormatSniffer.DeckImportKind.Csv, DeckImportFormatSniffer.DetectFormat(null, ms));
+    }
+
+    [Fact]
     public void DetectFormat_CsvExtension_ForcesCsv()
     {
         var ms = new MemoryStream(Encoding.UTF8.GetBytes("4 Opt\n"));

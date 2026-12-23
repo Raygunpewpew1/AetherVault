@@ -12,4 +12,13 @@ public sealed class ImportLookupRow
     public string? SetName { get; set; }
     public string? Number { get; set; }
     public string? ScryfallId { get; set; }
+    public string? AsciiName { get; set; }
+
+    /// <summary>
+    /// 0 = regular printing in a normal set; higher = promo / Secret Lair-style box set / funny / online-only / token.
+    /// Name-only matches pick the lowest rank, newest release first (cheap, recognizable reprints rather than Alpha/Summer Magic).
+    /// </summary>
+    public int PrintingRank { get; set; }
+
+    public string? ReleaseDate { get; set; }
 }

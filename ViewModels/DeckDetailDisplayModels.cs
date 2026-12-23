@@ -54,7 +54,7 @@ public partial class DeckCardDisplayItem : ObservableObject
         !PricePreferences.PricesDataEnabled ? "" : PriceDisplayHelper.GetDeckLinePriceDisplay(PriceData, Entity.Quantity);
 
     /// <summary>Short collection hint for list rows.</summary>
-    public string OwnedShortText => OwnedQuantity <= 0 ? "—" : $"Own {OwnedQuantity}";
+    public string OwnedShortText => OwnedQuantity <= 0 ? "Not owned" : $"Own {OwnedQuantity}";
 
     /// <summary>True when the deck plays more copies than the user owns (both must be &gt; 0).</summary>
     public bool IsOverCollection => OwnedQuantity > 0 && Entity.Quantity > OwnedQuantity;

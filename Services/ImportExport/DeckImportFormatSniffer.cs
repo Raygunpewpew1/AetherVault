@@ -86,15 +86,23 @@ public static class DeckImportFormatSniffer
 
     private static bool LineLooksLikeAetherVaultDeckCsvHeader(string line)
     {
-        // Exported CSV: Source,Deck Name,Format,... — require the canonical column title.
+        // AetherVault export: Source,Deck Name,Format,...  Third-party (Archidekt/Moxfield/ManaBox): Quantity,Name,...
+        bool hasName = false, hasQuantity = false;
         foreach (var raw in SplitCsvHeaderCells(line))
         {
             var cell = NormalizeHeaderCell(raw);
             if (cell.Equals(DeckCsvV1.DeckName, StringComparison.OrdinalIgnoreCase))
                 return true;
+            if (cell.Equals("name", StringComparison.OrdinalIgnoreCase) ||
+                cell.Equals("card name", StringComparison.OrdinalIgnoreCase))
+                hasName = true;
+            if (cell.Equals("quantity", StringComparison.OrdinalIgnoreCase) ||
+                cell.Equals("count", StringComparison.OrdinalIgnoreCase) ||
+                cell.Equals("qty", StringComparison.OrdinalIgnoreCase))
+                hasQuantity = true;
         }
 
-        return false;
+        return hasName && hasQuantity;
     }
 
     private static IEnumerable<string> SplitCsvHeaderCells(string line)
@@ -127,7 +135,7 @@ public static class DeckImportFormatSniffer
             {
                 if (c == '"')
                     inQuotes = true;
-                else if (c == ',')
+                else if (c is ',' or ';' or '\t')
                 {
                     yield return sb.ToString();
                     sb.Clear();

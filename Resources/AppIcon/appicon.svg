@@ -1,3 +1,16 @@
 <svg width="512" height="512" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
-  <rect width="512" height="512" rx="115" fill="#0B0D12"/>
+  <!-- Full-bleed background: adaptive launchers apply their own mask shape. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#18213A"/>
+      <stop offset="1" stop-color="#080B13"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.48" r="0.5">
+      <stop offset="0" stop-color="#00C9B1" stop-opacity="0.38"/>
+      <stop offset="0.55" stop-color="#00C9B1" stop-opacity="0.08"/>
+      <stop offset="1" stop-color="#00C9B1" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <rect width="512" height="512" fill="url(#glow)"/>
 </svg>

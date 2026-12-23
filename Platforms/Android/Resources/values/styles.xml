@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Overrides the MAUI library theme of the same name so every activity picks up rounded menus/dialogs. -->
+    <style name="Maui.MainTheme" parent="Maui.MainTheme.Base">
+        <item name="popupMenuStyle">@style/AetherPopupMenu</item>
+        <item name="android:popupMenuStyle">@style/AetherPopupMenu</item>
+        <item name="actionOverflowMenuStyle">@style/AetherOverflowMenu</item>
+        <item name="android:actionOverflowMenuStyle">@style/AetherOverflowMenu</item>
+        <item name="listPopupWindowStyle">@style/AetherListPopupWindow</item>
+        <item name="android:listPopupWindowStyle">@style/AetherListPopupWindow</item>
+        <item name="popupMenuBackground">@drawable/aether_popup_background</item>
+        <item name="alertDialogTheme">@style/AetherAlertDialogTheme</item>
+        <item name="materialAlertDialogTheme">@style/AetherAlertDialogTheme</item>
+        <item name="android:alertDialogTheme">@style/AetherAlertDialogTheme</item>
+    </style>
+
+    <style name="AetherPopupMenu" parent="Widget.MaterialComponents.PopupMenu">
+        <item name="android:popupBackground">@drawable/aether_popup_background</item>
+        <item name="android:popupElevation">8dp</item>
+    </style>
+
+    <style name="AetherOverflowMenu" parent="Widget.MaterialComponents.PopupMenu.Overflow">
+        <item name="android:popupBackground">@drawable/aether_popup_background</item>
+        <item name="android:popupElevation">8dp</item>
+    </style>
+
+    <style name="AetherListPopupWindow" parent="Widget.MaterialComponents.PopupMenu.ListPopupWindow">
+        <item name="android:popupBackground">@drawable/aether_popup_background</item>
+        <item name="android:popupElevation">8dp</item>
+    </style>
+
+    <style name="AetherAlertDialogTheme" parent="ThemeOverlay.MaterialComponents.MaterialAlertDialog">
+        <item name="colorPrimary">#03DAC5</item>
+        <item name="colorSurface">#2A2A2A</item>
+        <item name="android:windowBackground">@drawable/aether_dialog_background</item>
+        <item name="shapeAppearanceOverlay">@style/AetherDialogShape</item>
+    </style>
+
+    <style name="AetherDialogShape" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">24dp</item>
+    </style>
+</resources>

@@ -137,7 +137,7 @@ public static class UserMessages
     /// <summary>Deck detail — overflow menu title.</summary>
     public const string DeckDetailMoreMenuTitle = "Deck actions";
 
-    public const string DeckDetailMoreImportCsv = "Import into this deck";
+    public const string DeckDetailMoreImportCsv = "Add cards from a file";
     public const string DeckDetailMoreExportCsv = "Export this deck";
 
     public const string DeckDetailMoreBuyCards = "Buy cards…";
@@ -171,10 +171,30 @@ public static class UserMessages
     public const string DeckChooseCommander = "Choose a commander";
 
     /// <summary>Add-cards modal — staging summary when empty.</summary>
-    public const string DeckAddStagingEmpty = "Nothing staged.";
+    public const string UpdateDatabaseTitle = "Update card database?";
 
-    public static string DeckAddStagingSummary(int distinctTypes, int totalCards) =>
-        $"{distinctTypes} · {totalCards} cards";
+    public const string UpdateDatabaseMessage =
+        "This downloads the latest card data (over 100 MB — Wi-Fi recommended). Your collection and decks are kept. Prices pause until it finishes.";
+
+    public const string PricesTurnedOn = "Downloading prices — they'll appear as soon as they're ready. No restart needed.";
+
+    public const string PricesWaitingForDatabase = "Prices will download after the card database update finishes.";
+
+    public const string PricesTurnedOff = "Prices turned off and hidden everywhere.";
+
+    public const string PricesUpToDate = "Prices are up to date.";
+
+    public const string CollectionPricesShown = "Collection value and grid prices are shown.";
+
+    public const string CollectionPricesHidden = "Collection value and grid prices are hidden.";
+
+    public const string DeckAddStagingEmpty = "Tap cards to pick them";
+
+    public static string DeckAddStagingSummary(int distinctTypes, int totalCards)
+    {
+        var picked = totalCards == 1 ? "1 card picked" : $"{totalCards} cards picked";
+        return distinctTypes == totalCards ? picked : $"{picked} ({distinctTypes} different)";
+    }
 
     public const string DeckAddApplyToMain = "Add to main";
 

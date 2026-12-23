@@ -481,10 +481,15 @@ public partial class CardDetailViewModel : BaseViewModel
 
     private void UpdateGalleryState()
     {
-        var pos = _galleryContext.GetPositionText();
-        CardPosition = string.IsNullOrEmpty(pos) ? "" : $"‹  {pos}  ›";
+        CardPosition = _galleryContext.GetPositionText();
         OnPropertyChanged(nameof(ShowGalleryNavigation));
+        OnPropertyChanged(nameof(HasPreviousCard));
+        OnPropertyChanged(nameof(HasNextCard));
     }
+
+    public bool HasPreviousCard => _galleryContext.GetPreviousUuid() != null;
+
+    public bool HasNextCard => _galleryContext.GetNextUuid() != null;
 
     /// <param name="awaitRemoteDownload">When true (e.g. mid flip animation), wait for the CDN callback so the new face art is ready.</param>
     private async Task LoadCardImageAsync(bool awaitRemoteDownload = false)
@@ -541,6 +546,26 @@ public partial class CardDetailViewModel : BaseViewModel
             });
         }, MtgConstants.ImageSizeNormal, faceParam);
         await tcs.Task;
+    }
+
+    /// <summary>Higher-resolution art for the full-screen zoom view. Caller owns (disposes) the returned image.</summary>
+    public async Task<SKImage?> LoadZoomImageAsync()
+    {
+        var scryfallId = CurrentFace.ScryfallId;
+        if (string.IsNullOrEmpty(scryfallId)) return null;
+
+        var faceParam = GetCurrentImageFaceParam();
+        var cached = await _cardManager.GetCachedCardImageAsync(scryfallId, MtgConstants.ImageSizeLarge, faceParam);
+        if (cached != null) return cached;
+
+        var tcs = new TaskCompletionSource<SKImage?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _cardManager.DownloadCardImageAsync(scryfallId, (image, success) =>
+        {
+            if (!success) image?.Dispose();
+            tcs.TrySetResult(success ? image : null);
+        }, MtgConstants.ImageSizeLarge, faceParam);
+
+        return await tcs.Task;
     }
 
     private bool IsImageLoadCurrent(int generation, string expectedId, string expectedFace) =>

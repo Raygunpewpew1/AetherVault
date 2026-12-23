@@ -165,14 +165,7 @@ public class CardGrid : ContentView
             _downloadService = Handler.MauiContext.Services.GetService<ImageDownloadService>();
         }
 
-        if (!_isProcessingUpdates)
-        {
-            _cts = new CancellationTokenSource();
-            _isProcessingUpdates = true;
-            Task.Run(ProcessStateUpdates);
-            // Re-queue current state so the pipeline renders after tab return / reload
-            _stateChannel.Writer.TryWrite(_lastState);
-        }
+        StartStateProcessing();
 
         _renderer.EnsureResources();
         MainThread.BeginInvokeOnMainThread(() => _canvas.InvalidateSurface());
@@ -306,6 +299,10 @@ public class CardGrid : ContentView
             _currentRenderList = RenderList.Empty;
             lock (_loadingLock)
                 _loadingImages.Clear();
+
+            // The grid may stay loaded (e.g. another Shell tab is showing), so OnLoaded won't restart the pipeline.
+            if (_isLoaded)
+                StartStateProcessing();
         }
 
         if (MainThread.IsMainThread)
@@ -345,6 +342,23 @@ public class CardGrid : ContentView
                     builder[i] = ApplyPricesWithCollectionDelta(card, prices);
                     changed = true;
                 }
+            }
+            return changed ? s with { Cards = builder.ToImmutable() } : s;
+        });
+    }
+
+    /// <summary>Drops loaded prices from every card (e.g. after prices are disabled in settings).</summary>
+    public void ClearAllPrices()
+    {
+        UpdateState(s =>
+        {
+            var builder = s.Cards.ToBuilder();
+            bool changed = false;
+            for (int i = 0; i < builder.Count; i++)
+            {
+                if (builder[i].PriceData is null) continue;
+                builder[i] = ApplyPricesWithCollectionDelta(builder[i], null);
+                changed = true;
             }
             return changed ? s with { Cards = builder.ToImmutable() } : s;
         });
@@ -476,17 +490,33 @@ public class CardGrid : ContentView
         _stateChannel.Writer.TryWrite(newState);
     }
 
-    private async Task ProcessStateUpdates()
+    private void StartStateProcessing()
     {
-        if (_cts == null) return;
+        if (_isProcessingUpdates) return;
+
+        var cts = new CancellationTokenSource();
+        _cts = cts;
+        _isProcessingUpdates = true;
+        Task.Run(() => ProcessStateUpdates(cts));
+        // Re-queue current state so the pipeline renders after tab return / reload
+        _stateChannel.Writer.TryWrite(_lastState);
+    }
+
+    private async Task ProcessStateUpdates(CancellationTokenSource cts)
+    {
         try
         {
-            await foreach (var _ in _stateChannel.Reader.ReadAllAsync(_cts.Token))
+            await foreach (var _ in _stateChannel.Reader.ReadAllAsync(cts.Token))
                 ScheduleLayoutFlushMainThread();
         }
         catch (OperationCanceledException) { /* Expected when state updates are cancelled. */ }
+        catch (ObjectDisposedException) { /* Token source disposed during reset/unload. */ }
         catch (Exception ex) { Logger.LogStuff($"Grid error: {ex.Message}", LogLevel.Warning); }
-        finally { _isProcessingUpdates = false; }
+        finally
+        {
+            if (ReferenceEquals(_cts, cts))
+                _isProcessingUpdates = false;
+        }
     }
 
     /// <summary>

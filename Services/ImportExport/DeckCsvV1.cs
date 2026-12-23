@@ -68,7 +68,37 @@ internal static class DeckCsvV1
                 return Commander;
             }
 
-            return v;
+            return Main;
+        }
+
+        /// <summary>
+        /// Maps third-party board/category values (Moxfield "Board", Archidekt "Categories", e.g. <c>Commander,Ramp</c>)
+        /// to a deck section. Returns null for boards that should not be imported (maybeboard, tokens).
+        /// </summary>
+        public static string? Classify(string? value)
+        {
+            var v = (value ?? "").Trim();
+            if (v.Length == 0) return Main;
+
+            bool sideboard = false;
+            foreach (var raw in v.Split([',', ';', '|'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                var token = raw.Split('{')[0].Trim();
+                if (token.StartsWith("commander", StringComparison.OrdinalIgnoreCase) ||
+                    token.Equals("cmd", StringComparison.OrdinalIgnoreCase) ||
+                    token.Equals("cmdr", StringComparison.OrdinalIgnoreCase))
+                    return Commander;
+                if (token.StartsWith("maybe", StringComparison.OrdinalIgnoreCase) ||
+                    token.Equals("considering", StringComparison.OrdinalIgnoreCase) ||
+                    token.StartsWith("token", StringComparison.OrdinalIgnoreCase))
+                    return null;
+                if (token.StartsWith("side", StringComparison.OrdinalIgnoreCase) ||
+                    token.Equals("sb", StringComparison.OrdinalIgnoreCase) ||
+                    token.StartsWith("companion", StringComparison.OrdinalIgnoreCase))
+                    sideboard = true;
+            }
+
+            return sideboard ? Sideboard : Main;
         }
     }
 }

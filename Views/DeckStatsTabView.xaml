@@ -8,222 +8,242 @@
              xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
              x:Class="AetherVault.Views.DeckStatsTabView"
              x:DataType="vm:DeckDetailViewModel">
-    <ScrollView Padding="16,8"
-                VerticalOptions="Fill"
+    <ContentView.Resources>
+        <Style x:Key="InsightTitle" TargetType="Label">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="FontAttributes" Value="Bold" />
+            <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
+        </Style>
+        <Style x:Key="InsightTile" TargetType="Border">
+            <Setter Property="BackgroundColor" Value="{StaticResource CardBackground}" />
+            <Setter Property="StrokeThickness" Value="0" />
+            <Setter Property="StrokeShape" Value="RoundRectangle 12" />
+            <Setter Property="Padding" Value="8,12" />
+        </Style>
+        <Style x:Key="InsightValue" TargetType="Label">
+            <Setter Property="FontSize" Value="22" />
+            <Setter Property="FontAttributes" Value="Bold" />
+            <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
+            <Setter Property="HorizontalOptions" Value="Center" />
+        </Style>
+        <Style x:Key="InsightCaption" TargetType="Label">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextColor" Value="{StaticResource TextSecondary}" />
+            <Setter Property="HorizontalOptions" Value="Center" />
+        </Style>
+    </ContentView.Resources>
+
+    <ScrollView VerticalOptions="Fill"
                 HorizontalOptions="Fill">
-        <VerticalStackLayout Spacing="16">
-            <Border Style="{StaticResource CardStyle}"
-                    Padding="12,10">
-                <VerticalStackLayout Spacing="6">
-                    <Grid ColumnDefinitions="*,Auto"
-                          ColumnSpacing="8">
-                        <Label Grid.Column="0"
-                               Text="Data snapshot"
-                               FontSize="13"
-                               FontAttributes="Bold"
-                               TextColor="{StaticResource TextSecondary}"
-                               VerticalOptions="Center" />
-                        <ImageButton Grid.Column="1"
-                                Command="{Binding ShowDeckDataTruthHelpCommand}"
-                                WidthRequest="40"
-                                HeightRequest="36"
-                                Padding="8"
-                                CornerRadius="10"
-                                Source="{x:Static icons:Icons.Info}"
-                                BackgroundColor="{StaticResource CardBackground}"
-                                Aspect="AspectFit"
-                                SemanticProperties.Description="{x:Static constants:UserMessages.DeckDataTruthHelpTitle}">
-                            <ImageButton.Behaviors>
-                                <toolkit:IconTintColorBehavior TintColor="{StaticResource Accent}" />
-                            </ImageButton.Behaviors>
-                        </ImageButton>
-                    </Grid>
-                    <Label Text="{Binding DeckDataTruthCatalogLine}"
-                           FontSize="11"
-                           TextColor="{StaticResource TextPrimary}" />
-                    <Label Text="{Binding DeckDataTruthPricesLine}"
-                           FontSize="11"
-                           TextColor="{StaticResource TextPrimary}" />
-                </VerticalStackLayout>
-            </Border>
+        <VerticalStackLayout Spacing="24"
+                             Padding="16,8,16,32">
 
-            <VerticalStackLayout Spacing="4"
+            <!-- Headline numbers -->
+            <Grid ColumnDefinitions="*,*,*"
+                  ColumnSpacing="8">
+                <Border Style="{StaticResource InsightTile}" Grid.Column="0">
+                    <VerticalStackLayout Spacing="2">
+                        <Label Style="{StaticResource InsightValue}" Text="{Binding Stats.TotalCards}" TextColor="{StaticResource Accent}" />
+                        <Label Style="{StaticResource InsightCaption}" Text="Cards" />
+                    </VerticalStackLayout>
+                </Border>
+                <Border Style="{StaticResource InsightTile}" Grid.Column="1">
+                    <VerticalStackLayout Spacing="2">
+                        <Label Style="{StaticResource InsightValue}" Text="{Binding Stats.AvgCmc, StringFormat='{0:F1}'}" TextColor="{StaticResource Accent}" />
+                        <Label Style="{StaticResource InsightCaption}" Text="Avg mana value" />
+                    </VerticalStackLayout>
+                </Border>
+                <Border Style="{StaticResource InsightTile}" Grid.Column="2">
+                    <VerticalStackLayout Spacing="2">
+                        <Label Style="{StaticResource InsightValue}" Text="{Binding Stats.Lands}" TextColor="{StaticResource Accent}" />
+                        <Label Style="{StaticResource InsightCaption}" Text="Lands" />
+                    </VerticalStackLayout>
+                </Border>
+            </Grid>
+
+            <VerticalStackLayout Spacing="10">
+                <Label Style="{StaticResource InsightTitle}" Text="Mana curve" />
+                <Border Style="{StaticResource CardStyle}" Padding="12">
+                    <controls:ManaCurveView ManaCurve="{Binding Stats.ManaCurve}"
+                                            HeightRequest="140"
+                                            BackgroundColor="Transparent" />
+                </Border>
+            </VerticalStackLayout>
+
+            <VerticalStackLayout Spacing="10"
                                  IsVisible="{Binding ShowDeckManaPipStrip}">
-                <Label Text="Mana symbols (non-land spell costs)"
-                       FontSize="13"
-                       FontAttributes="Bold"
-                       TextColor="{StaticResource TextSecondary}" />
-                <controls:DeckManaPipStripView PipCounts="{Binding Stats.ManaPipCounts}"
-                                               HeightRequest="96"
-                                               BackgroundColor="Transparent" />
+                <Label Style="{StaticResource InsightTitle}" Text="Color requirements" />
+                <Border Style="{StaticResource CardStyle}" Padding="12">
+                    <VerticalStackLayout Spacing="6">
+                        <controls:DeckManaPipStripView PipCounts="{Binding Stats.ManaPipCounts}"
+                                                       HeightRequest="96"
+                                                       BackgroundColor="Transparent" />
+                        <Label Text="Mana symbols in non-land spell costs"
+                               FontSize="11"
+                               TextColor="{StaticResource TextSecondary}" />
+                    </VerticalStackLayout>
+                </Border>
             </VerticalStackLayout>
 
-            <VerticalStackLayout Spacing="4">
-                <Label Text="Mana Curve"
-                       FontSize="13"
-                       FontAttributes="Bold"
-                       TextColor="{StaticResource TextSecondary}" />
-                <controls:ManaCurveView ManaCurve="{Binding Stats.ManaCurve}"
-                                        HeightRequest="140"
-                                        BackgroundColor="Transparent" />
-            </VerticalStackLayout>
-
-            <VerticalStackLayout Spacing="4">
-                <Label Text="Composition"
-                       FontSize="13"
-                       FontAttributes="Bold"
-                       TextColor="{StaticResource TextSecondary}" />
-                <Grid ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto,Auto"
+            <VerticalStackLayout Spacing="10">
+                <Label Style="{StaticResource InsightTitle}" Text="Card types" />
+                <Grid ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto"
                       RowSpacing="8" ColumnSpacing="8">
-                    <Border Style="{StaticResource CardStyle}" Grid.Row="0" Grid.Column="0">
-                        <VerticalStackLayout HorizontalOptions="Center">
-                            <Label Text="{Binding Stats.TotalCards}" FontSize="22" FontAttributes="Bold" HorizontalOptions="Center" TextColor="{StaticResource Accent}" />
-                            <Label Text="Total" FontSize="11" TextColor="{StaticResource TextSecondary}" HorizontalOptions="Center" />
+                    <Border Style="{StaticResource InsightTile}" Grid.Row="0" Grid.Column="0">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Style="{StaticResource InsightValue}" Text="{Binding Stats.Creatures}" />
+                            <Label Style="{StaticResource InsightCaption}" Text="Creatures" />
                         </VerticalStackLayout>
                     </Border>
-                    <Border Style="{StaticResource CardStyle}" Grid.Row="0" Grid.Column="1">
-                        <VerticalStackLayout HorizontalOptions="Center">
-                            <Label Text="{Binding Stats.AvgCmc, StringFormat='{0:F1}'}" FontSize="22" FontAttributes="Bold" HorizontalOptions="Center" TextColor="{StaticResource Accent}" />
-                            <Label Text="Avg CMC" FontSize="11" TextColor="{StaticResource TextSecondary}" HorizontalOptions="Center" />
+                    <Border Style="{StaticResource InsightTile}" Grid.Row="0" Grid.Column="1">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Style="{StaticResource InsightValue}" Text="{Binding Stats.Instants}" />
+                            <Label Style="{StaticResource InsightCaption}" Text="Instants" />
                         </VerticalStackLayout>
                     </Border>
-                    <Border Style="{StaticResource CardStyle}" Grid.Row="0" Grid.Column="2">
-                        <VerticalStackLayout HorizontalOptions="Center">
-                            <Label Text="{Binding Stats.Lands}" FontSize="22" FontAttributes="Bold" HorizontalOptions="Center" TextColor="{StaticResource Accent}" />
-                            <Label Text="Lands" FontSize="11" TextColor="{StaticResource TextSecondary}" HorizontalOptions="Center" />
+                    <Border Style="{StaticResource InsightTile}" Grid.Row="0" Grid.Column="2">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Style="{StaticResource InsightValue}" Text="{Binding Stats.Sorceries}" />
+                            <Label Style="{StaticResource InsightCaption}" Text="Sorceries" />
                         </VerticalStackLayout>
                     </Border>
-                    <Border Style="{StaticResource CardStyle}" Grid.Row="1" Grid.Column="0">
-                        <VerticalStackLayout HorizontalOptions="Center">
-                            <Label Text="{Binding Stats.Creatures}" FontSize="22" FontAttributes="Bold" HorizontalOptions="Center" TextColor="{StaticResource TextPrimary}" />
-                            <Label Text="Creatures" FontSize="11" TextColor="{StaticResource TextSecondary}" HorizontalOptions="Center" />
+                    <Border Style="{StaticResource InsightTile}" Grid.Row="1" Grid.Column="0">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Style="{StaticResource InsightValue}" Text="{Binding Stats.Artifacts}" />
+                            <Label Style="{StaticResource InsightCaption}" Text="Artifacts" />
                         </VerticalStackLayout>
                     </Border>
-                    <Border Style="{StaticResource CardStyle}" Grid.Row="1" Grid.Column="1">
-                        <VerticalStackLayout HorizontalOptions="Center">
-                            <Label Text="{Binding Stats.Instants}" FontSize="22" FontAttributes="Bold" HorizontalOptions="Center" TextColor="{StaticResource TextPrimary}" />
-                            <Label Text="Instants" FontSize="11" TextColor="{StaticResource TextSecondary}" HorizontalOptions="Center" />
+                    <Border Style="{StaticResource InsightTile}" Grid.Row="1" Grid.Column="1">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Style="{StaticResource InsightValue}" Text="{Binding Stats.Enchantments}" />
+                            <Label Style="{StaticResource InsightCaption}" Text="Enchantments" />
                         </VerticalStackLayout>
                     </Border>
-                    <Border Style="{StaticResource CardStyle}" Grid.Row="1" Grid.Column="2">
-                        <VerticalStackLayout HorizontalOptions="Center">
-                            <Label Text="{Binding Stats.Sorceries}" FontSize="22" FontAttributes="Bold" HorizontalOptions="Center" TextColor="{StaticResource TextPrimary}" />
-                            <Label Text="Sorceries" FontSize="11" TextColor="{StaticResource TextSecondary}" HorizontalOptions="Center" />
-                        </VerticalStackLayout>
-                    </Border>
-                    <Border Style="{StaticResource CardStyle}" Grid.Row="2" Grid.Column="0">
-                        <VerticalStackLayout HorizontalOptions="Center">
-                            <Label Text="{Binding Stats.Artifacts}" FontSize="22" FontAttributes="Bold" HorizontalOptions="Center" TextColor="{StaticResource TextPrimary}" />
-                            <Label Text="Artifacts" FontSize="11" TextColor="{StaticResource TextSecondary}" HorizontalOptions="Center" />
-                        </VerticalStackLayout>
-                    </Border>
-                    <Border Style="{StaticResource CardStyle}" Grid.Row="2" Grid.Column="1">
-                        <VerticalStackLayout HorizontalOptions="Center">
-                            <Label Text="{Binding Stats.Enchantments}" FontSize="22" FontAttributes="Bold" HorizontalOptions="Center" TextColor="{StaticResource TextPrimary}" />
-                            <Label Text="Enchants" FontSize="11" TextColor="{StaticResource TextSecondary}" HorizontalOptions="Center" />
-                        </VerticalStackLayout>
-                    </Border>
-                    <Border Style="{StaticResource CardStyle}" Grid.Row="2" Grid.Column="2">
-                        <VerticalStackLayout HorizontalOptions="Center">
-                            <Label Text="{Binding Stats.Planeswalkers}" FontSize="22" FontAttributes="Bold" HorizontalOptions="Center" TextColor="{StaticResource TextPrimary}" />
-                            <Label Text="Planeswalkers" FontSize="11" TextColor="{StaticResource TextSecondary}" HorizontalOptions="Center" />
+                    <Border Style="{StaticResource InsightTile}" Grid.Row="1" Grid.Column="2">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Style="{StaticResource InsightValue}" Text="{Binding Stats.Planeswalkers}" />
+                            <Label Style="{StaticResource InsightCaption}" Text="Planeswalkers" />
                         </VerticalStackLayout>
                     </Border>
                 </Grid>
             </VerticalStackLayout>
 
-            <VerticalStackLayout Spacing="6"
-                                 IsVisible="{Binding HasSynergySubtypeSummary}">
-                <Label Text="{x:Static constants:UserMessages.DeckStatsSynergySubtypesTitle}"
-                       FontSize="13"
-                       FontAttributes="Bold"
-                       TextColor="{StaticResource TextSecondary}" />
-                <VerticalStackLayout BindableLayout.ItemsSource="{Binding SynergySubtypeSummaryLines}"
-                                     Spacing="4">
-                    <BindableLayout.ItemTemplate>
-                        <DataTemplate x:DataType="x:String">
-                            <Label Text="{Binding .}"
-                                   FontSize="12"
-                                   TextColor="{StaticResource TextPrimary}" />
-                        </DataTemplate>
-                    </BindableLayout.ItemTemplate>
-                </VerticalStackLayout>
-            </VerticalStackLayout>
-
-            <VerticalStackLayout Spacing="6"
-                                 IsVisible="{Binding HasSynergyKeywordSummary}">
-                <Label Text="{x:Static constants:UserMessages.DeckStatsSynergyKeywordsTitle}"
-                       FontSize="13"
-                       FontAttributes="Bold"
-                       TextColor="{StaticResource TextSecondary}" />
-                <VerticalStackLayout BindableLayout.ItemsSource="{Binding SynergyKeywordSummaryLines}"
-                                     Spacing="4">
-                    <BindableLayout.ItemTemplate>
-                        <DataTemplate x:DataType="x:String">
-                            <Label Text="{Binding .}"
-                                   FontSize="12"
-                                   TextColor="{StaticResource TextPrimary}" />
-                        </DataTemplate>
-                    </BindableLayout.ItemTemplate>
-                </VerticalStackLayout>
-            </VerticalStackLayout>
-
-            <VerticalStackLayout Spacing="8">
-                <Label Text="{x:Static constants:UserMessages.DeckStatsSynergyRolesTitle}"
-                       FontSize="13"
-                       FontAttributes="Bold"
-                       TextColor="{StaticResource TextSecondary}" />
+            <VerticalStackLayout Spacing="10">
+                <Label Style="{StaticResource InsightTitle}" Text="{x:Static constants:UserMessages.DeckStatsSynergyRolesTitle}" />
                 <Grid ColumnDefinitions="*,*,*"
                       RowDefinitions="Auto,Auto"
                       RowSpacing="8"
                       ColumnSpacing="8">
-                    <Border Style="{StaticResource CardStyle}" Grid.Row="0" Grid.Column="0">
-                        <VerticalStackLayout HorizontalOptions="Center">
-                            <Label Text="{Binding Stats.RampCount}" FontSize="18" FontAttributes="Bold" HorizontalOptions="Center" TextColor="{StaticResource TextPrimary}" />
-                            <Label Text="Ramp" FontSize="10" TextColor="{StaticResource TextSecondary}" HorizontalOptions="Center" />
+                    <Border Style="{StaticResource InsightTile}" Grid.Row="0" Grid.Column="0">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Style="{StaticResource InsightValue}" Text="{Binding Stats.RampCount}" />
+                            <Label Style="{StaticResource InsightCaption}" Text="Ramp" />
                         </VerticalStackLayout>
                     </Border>
-                    <Border Style="{StaticResource CardStyle}" Grid.Row="0" Grid.Column="1">
-                        <VerticalStackLayout HorizontalOptions="Center">
-                            <Label Text="{Binding Stats.CardDrawCount}" FontSize="18" FontAttributes="Bold" HorizontalOptions="Center" TextColor="{StaticResource TextPrimary}" />
-                            <Label Text="Draw" FontSize="10" TextColor="{StaticResource TextSecondary}" HorizontalOptions="Center" />
+                    <Border Style="{StaticResource InsightTile}" Grid.Row="0" Grid.Column="1">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Style="{StaticResource InsightValue}" Text="{Binding Stats.CardDrawCount}" />
+                            <Label Style="{StaticResource InsightCaption}" Text="Card draw" />
                         </VerticalStackLayout>
                     </Border>
-                    <Border Style="{StaticResource CardStyle}" Grid.Row="0" Grid.Column="2">
-                        <VerticalStackLayout HorizontalOptions="Center">
-                            <Label Text="{Binding Stats.RemovalCount}" FontSize="18" FontAttributes="Bold" HorizontalOptions="Center" TextColor="{StaticResource TextPrimary}" />
-                            <Label Text="Removal" FontSize="10" TextColor="{StaticResource TextSecondary}" HorizontalOptions="Center" />
+                    <Border Style="{StaticResource InsightTile}" Grid.Row="0" Grid.Column="2">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Style="{StaticResource InsightValue}" Text="{Binding Stats.RemovalCount}" />
+                            <Label Style="{StaticResource InsightCaption}" Text="Removal" />
                         </VerticalStackLayout>
                     </Border>
-                    <Border Style="{StaticResource CardStyle}" Grid.Row="1" Grid.Column="0">
-                        <VerticalStackLayout HorizontalOptions="Center">
-                            <Label Text="{Binding Stats.BoardWipesCount}" FontSize="18" FontAttributes="Bold" HorizontalOptions="Center" TextColor="{StaticResource TextPrimary}" />
-                            <Label Text="Wipes" FontSize="10" TextColor="{StaticResource TextSecondary}" HorizontalOptions="Center" />
+                    <Border Style="{StaticResource InsightTile}" Grid.Row="1" Grid.Column="0">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Style="{StaticResource InsightValue}" Text="{Binding Stats.BoardWipesCount}" />
+                            <Label Style="{StaticResource InsightCaption}" Text="Board wipes" />
                         </VerticalStackLayout>
                     </Border>
-                    <Border Style="{StaticResource CardStyle}" Grid.Row="1" Grid.Column="1">
-                        <VerticalStackLayout HorizontalOptions="Center">
-                            <Label Text="{Binding Stats.CounterspellsCount}" FontSize="18" FontAttributes="Bold" HorizontalOptions="Center" TextColor="{StaticResource TextPrimary}" />
-                            <Label Text="Counters" FontSize="10" TextColor="{StaticResource TextSecondary}" HorizontalOptions="Center" />
+                    <Border Style="{StaticResource InsightTile}" Grid.Row="1" Grid.Column="1">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Style="{StaticResource InsightValue}" Text="{Binding Stats.CounterspellsCount}" />
+                            <Label Style="{StaticResource InsightCaption}" Text="Counters" />
                         </VerticalStackLayout>
                     </Border>
                 </Grid>
             </VerticalStackLayout>
 
+            <VerticalStackLayout Spacing="10"
+                                 IsVisible="{Binding HasSynergySubtypeSummary}">
+                <Label Style="{StaticResource InsightTitle}" Text="{x:Static constants:UserMessages.DeckStatsSynergySubtypesTitle}" />
+                <Border Style="{StaticResource CardStyle}" Padding="14,12">
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding SynergySubtypeSummaryLines}"
+                                         Spacing="6">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <Label Text="{Binding .}"
+                                       FontSize="13"
+                                       TextColor="{StaticResource TextPrimary}" />
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+
+            <VerticalStackLayout Spacing="10"
+                                 IsVisible="{Binding HasSynergyKeywordSummary}">
+                <Label Style="{StaticResource InsightTitle}" Text="{x:Static constants:UserMessages.DeckStatsSynergyKeywordsTitle}" />
+                <Border Style="{StaticResource CardStyle}" Padding="14,12">
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding SynergyKeywordSummaryLines}"
+                                         Spacing="6">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <Label Text="{Binding .}"
+                                       FontSize="13"
+                                       TextColor="{StaticResource TextPrimary}" />
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+
             <Button Text="Auto-suggest lands"
                     Command="{Binding SuggestLandsCommand}"
-                    BackgroundColor="{StaticResource Accent}"
-                    TextColor="Black"
-                    FontSize="13"
-                    HeightRequest="40"
-                    CornerRadius="20"
-                    HorizontalOptions="Center"
-                    Margin="0,8,0,0" />
+                    BackgroundColor="Transparent"
+                    BorderColor="{StaticResource Primary}"
+                    BorderWidth="1"
+                    TextColor="{StaticResource Primary}"
+                    FontSize="15"
+                    FontAttributes="Bold"
+                    HeightRequest="48"
+                    CornerRadius="24" />
 
             <Label Text="{Binding StatusDisplayText}"
                    FontSize="12"
                    TextColor="{Binding StatusTextColor}"
                    HorizontalOptions="Center" />
+
+            <!-- Data provenance footer -->
+            <Grid ColumnDefinitions="*,Auto"
+                  ColumnSpacing="8">
+                <VerticalStackLayout Spacing="2"
+                                     VerticalOptions="Center">
+                    <Label Text="{Binding DeckDataTruthCatalogLine}"
+                           FontSize="11"
+                           TextColor="{StaticResource TextSecondary}" />
+                    <Label Text="{Binding DeckDataTruthPricesLine}"
+                           FontSize="11"
+                           TextColor="{StaticResource TextSecondary}" />
+                </VerticalStackLayout>
+                <ImageButton Grid.Column="1"
+                             Command="{Binding ShowDeckDataTruthHelpCommand}"
+                             WidthRequest="36"
+                             HeightRequest="36"
+                             Padding="8"
+                             Source="{x:Static icons:Icons.Info}"
+                             BackgroundColor="Transparent"
+                             Aspect="AspectFit"
+                             VerticalOptions="Center"
+                             SemanticProperties.Description="{x:Static constants:UserMessages.DeckDataTruthHelpTitle}">
+                    <ImageButton.Behaviors>
+                        <toolkit:IconTintColorBehavior TintColor="{StaticResource TextSecondary}" />
+                    </ImageButton.Behaviors>
+                </ImageButton>
+            </Grid>
         </VerticalStackLayout>
     </ScrollView>
 </ContentView>

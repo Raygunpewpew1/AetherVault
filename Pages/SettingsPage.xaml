@@ -36,8 +36,12 @@
                             Text="Cancel download"
                             Clicked="OnCancelDownloadClicked"
                             IsVisible="False"
-                            BackgroundColor="{StaticResource CardBackground}"
-                            StyleClass="OutlinedButton" />
+                            BackgroundColor="Transparent"
+                            TextColor="{StaticResource ErrorColor}"
+                            BorderColor="{StaticResource ErrorColor}"
+                            BorderWidth="1"
+                            CornerRadius="22"
+                            HeightRequest="44" />
                 </VerticalStackLayout>
             </Border>
 
@@ -55,6 +59,11 @@
                         <Label Grid.Row="1" Grid.Column="0" Text="Show collection value and grid prices" VerticalOptions="Center" />
                         <Switch Grid.Row="1" Grid.Column="1" x:Name="CollectionPriceSwitch" VerticalOptions="Center" Toggled="OnCollectionPriceToggled" />
                     </Grid>
+                    <Label x:Name="PriceStatusLabel"
+                           FontSize="12"
+                           TextColor="{StaticResource Accent}"
+                           LineBreakMode="WordWrap"
+                           IsVisible="False" />
                 </VerticalStackLayout>
             </Border>
 

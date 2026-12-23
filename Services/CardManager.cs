@@ -24,6 +24,8 @@ public class CardManager : IDisposable
     private readonly SemaphoreSlim _startupLock = new(1, 1);
     /// <summary>Price DB stays closed until the startup update prompt is answered (or skipped).</summary>
     private volatile bool _priceStartupAllowed;
+    /// <summary>True from <see cref="PrepareForMtgDatabaseReplacementAsync"/> until the MTG DB reconnects; prices must not start meanwhile.</summary>
+    private volatile bool _mtgDatabaseUpdating;
 
     private double _cachedTotalValue;
     private DateTime _totalValueCacheExpiry = DateTime.MinValue;
@@ -77,6 +79,9 @@ public class CardManager : IDisposable
 
     public DatabaseManager DatabaseManager => _databaseManager;
 
+    /// <summary>True while the card database is being downloaded/replaced; price downloads wait until it finishes.</summary>
+    public bool IsMtgDatabaseUpdating => _mtgDatabaseUpdating;
+
     public ImageDownloadService ImageService => _imageService;
 
     /// <summary>
@@ -112,7 +117,10 @@ public class CardManager : IDisposable
         var collectionPath = AppDataManager.GetCollectionDatabasePath();
         var connected = await _databaseManager.ConnectAsync(mtgPath, collectionPath);
         if (connected)
+        {
+            _mtgDatabaseUpdating = false;
             NotifyMtgDatabaseReplaced();
+        }
         return connected;
     }
 
@@ -123,6 +131,7 @@ public class CardManager : IDisposable
     public async Task PrepareForMtgDatabaseReplacementAsync()
     {
         Logger.LogStuff("Preparing for MTG database replacement.", LogLevel.Info);
+        _mtgDatabaseUpdating = true;
         _imageService.CancelPendingDownloads();
         _ftsAvailable = null;
         _priceStartupAllowed = false;
@@ -242,12 +251,14 @@ public class CardManager : IDisposable
             }
             catch (OperationCanceledException)
             {
+                await ReconnectExistingDatabaseAsync().ConfigureAwait(false);
                 OnDownloadCancelled?.Invoke();
                 return;
             }
 
             if (ct.IsCancellationRequested)
             {
+                await ReconnectExistingDatabaseAsync().ConfigureAwait(false);
                 OnDownloadCancelled?.Invoke();
                 return;
             }
@@ -258,6 +269,7 @@ public class CardManager : IDisposable
                 {
                     await InitializeAsync();
                     OnDatabaseReady?.Invoke();
+                    await ResumePricesAfterDatabaseUpdateAsync().ConfigureAwait(false);
                 }
                 catch (Exception ex)
                 {
@@ -267,9 +279,46 @@ public class CardManager : IDisposable
             }
             else
             {
+                await ReconnectExistingDatabaseAsync().ConfigureAwait(false);
                 OnDatabaseError?.Invoke(false);
             }
         });
+    }
+
+    /// <summary>After a cancelled/failed replace, reopen the old DB (left on disk by the atomic swap) and resume prices.</summary>
+    private async Task ReconnectExistingDatabaseAsync()
+    {
+        try
+        {
+            if (!_databaseManager.IsConnected && AppDataManager.MtgDatabaseExists())
+                await InitializeAsync().ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogStuff($"Reconnect after cancelled/failed DB update: {ex.Message}", LogLevel.Warning);
+        }
+        finally
+        {
+            _mtgDatabaseUpdating = false;
+        }
+
+        await ResumePricesAfterDatabaseUpdateAsync().ConfigureAwait(false);
+    }
+
+    private async Task ResumePricesAfterDatabaseUpdateAsync()
+    {
+        if (!PricePreferences.PricesDataEnabled || !_databaseManager.IsConnected)
+            return;
+
+        try
+        {
+            AllowPriceStartup();
+            await InitializePricesAsync().ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogStuff($"Resume prices after DB update: {ex.Message}", LogLevel.Warning);
+        }
     }
 
     /// <summary>
@@ -283,7 +332,16 @@ public class CardManager : IDisposable
     /// <summary>
     /// Allows price downloads after the startup card-database update prompt is resolved.
     /// </summary>
-    public void AllowPriceStartup() => _priceStartupAllowed = true;
+    public void AllowPriceStartup()
+    {
+        if (_mtgDatabaseUpdating)
+        {
+            Logger.LogStuff("Price startup deferred: card database update in progress.", LogLevel.Info);
+            return;
+        }
+
+        _priceStartupAllowed = true;
+    }
 
     /// <summary>
     /// Initializes the price management system.

@@ -63,6 +63,11 @@ public partial class CardDetailPage : ContentPage
     protected override void OnDisappearing()
     {
         _viewModel.BackNavigationAsync = null;
+        CancelLongPressTimer();
+        ZoomOverlay.IsVisible = false;
+        ZoomOverlay.Opacity = 0;
+        _zoomImage?.Dispose();
+        _zoomImage = null;
         base.OnDisappearing();
     }
 
@@ -85,16 +90,34 @@ public partial class CardDetailPage : ContentPage
             await PlayFlipAvailableHighlightAsync();
     }
 
+    private const string SwipeHintCountKey = "SwipeHintCount";
+    private const int SwipeHintMaxShows = 3;
+
     private void ShowSwipeHintIfNeededAsync()
     {
         SafeAsync.Run(async () =>
         {
-            if (Preferences.Default.Get("SwipeHintShown", false)) return;
-            Preferences.Default.Set("SwipeHintShown", true);
+            var shown = Preferences.Default.Get(SwipeHintCountKey, 0);
+            if (shown >= SwipeHintMaxShows) return;
+            Preferences.Default.Set(SwipeHintCountKey, shown + 1);
+
             SwipeHintLabel.Opacity = 1;
-            await SwipeHintLabel.FadeToAsync(0, 2500);
+            await Task.Delay(400);
+            if (!_isSwipeAnimating && _viewModel.HasNextCard)
+            {
+                await CardArtChrome.TranslateToAsync(-28, 0, 220, Easing.CubicOut);
+                await CardArtChrome.TranslateToAsync(0, 0, 260, Easing.SpringOut);
+            }
+            await Task.Delay(2500);
+            await SwipeHintLabel.FadeToAsync(0, 600);
         }, "CardDetail.SwipeHint");
     }
+
+    private void OnPreviousCardTapped(object? sender, TappedEventArgs e) =>
+        _ = HandleSwipeAsync(isNext: false);
+
+    private void OnNextCardTapped(object? sender, TappedEventArgs e) =>
+        _ = HandleSwipeAsync(isNext: true);
 
     private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
@@ -276,12 +299,207 @@ public partial class CardDetailPage : ContentPage
         }
     }
 
+    private const int LongPressMs = 450;
+    private const float LongPressSlopPx = 24f;
+    private CancellationTokenSource? _longPressCts;
+    private SKPoint _pressStart;
+    private bool _longPressFired;
+
     private void CardImageView_Touch(object? sender, SKTouchEventArgs e)
     {
         e.Handled = true;
-        if (e.ActionType == SKTouchAction.Released && _viewModel.HasMultipleFaces && !_flipAnimating)
-            SafeAsync.Run(RunFlipFaceAnimationAsync, "CardDetail.CardImageTouch");
+        switch (e.ActionType)
+        {
+            case SKTouchAction.Pressed:
+                _pressStart = e.Location;
+                _longPressFired = false;
+                StartLongPressTimer();
+                break;
+
+            case SKTouchAction.Moved:
+                if (SKPoint.Distance(_pressStart, e.Location) > LongPressSlopPx)
+                    CancelLongPressTimer();
+                break;
+
+            case SKTouchAction.Released:
+                CancelLongPressTimer();
+                if (!_longPressFired && _viewModel.HasMultipleFaces && !_flipAnimating)
+                    SafeAsync.Run(RunFlipFaceAnimationAsync, "CardDetail.CardImageTouch");
+                break;
+
+            case SKTouchAction.Cancelled:
+                CancelLongPressTimer();
+                break;
+        }
     }
+
+    private void StartLongPressTimer()
+    {
+        CancelLongPressTimer();
+        var cts = new CancellationTokenSource();
+        _longPressCts = cts;
+        SafeAsync.Run(async () =>
+        {
+            try { await Task.Delay(LongPressMs, cts.Token); }
+            catch (OperationCanceledException) { return; }
+
+            _longPressFired = true;
+            await MainThread.InvokeOnMainThreadAsync(OpenZoomAsync);
+        }, "CardDetail.LongPress");
+    }
+
+    private void CancelLongPressTimer()
+    {
+        _longPressCts?.Cancel();
+        _longPressCts?.Dispose();
+        _longPressCts = null;
+    }
+
+    #region Zoom overlay
+
+    private SKImage? _zoomImage;
+    private float _zoomScale = 1f;
+    private SKPoint _zoomOffset;
+    private readonly Dictionary<long, SKPoint> _zoomTouches = [];
+    private SKPoint _zoomTapStart;
+    private bool _zoomTapMoved;
+    private float _pinchStartDistance;
+    private float _pinchStartScale;
+
+    private async Task OpenZoomAsync()
+    {
+        if (ZoomOverlay.IsVisible || _viewModel.CardImage == null) return;
+
+        try { HapticFeedback.Default.Perform(HapticFeedbackType.LongPress); } catch { }
+
+        ResetZoomTransform();
+        ZoomOverlay.IsVisible = true;
+        ZoomCanvas.InvalidateSurface();
+        _ = ZoomOverlay.FadeToAsync(1, 160, Easing.CubicOut);
+
+        ZoomLoadingIndicator.IsVisible = ZoomLoadingIndicator.IsRunning = true;
+        try
+        {
+            var large = await _viewModel.LoadZoomImageAsync();
+            if (large == null) return;
+            if (!ZoomOverlay.IsVisible)
+            {
+                large.Dispose();
+                return;
+            }
+
+            _zoomImage?.Dispose();
+            _zoomImage = large;
+            ZoomCanvas.InvalidateSurface();
+        }
+        finally
+        {
+            ZoomLoadingIndicator.IsVisible = ZoomLoadingIndicator.IsRunning = false;
+        }
+    }
+
+    private async Task CloseZoomAsync()
+    {
+        if (!ZoomOverlay.IsVisible) return;
+        await ZoomOverlay.FadeToAsync(0, 140, Easing.CubicIn);
+        ZoomOverlay.IsVisible = false;
+        _zoomImage?.Dispose();
+        _zoomImage = null;
+        _zoomTouches.Clear();
+    }
+
+    protected override bool OnBackButtonPressed()
+    {
+        if (ZoomOverlay.IsVisible)
+        {
+            SafeAsync.Run(CloseZoomAsync, "CardDetail.ZoomBack");
+            return true;
+        }
+        return base.OnBackButtonPressed();
+    }
+
+    private void ResetZoomTransform()
+    {
+        _zoomScale = 1f;
+        _zoomOffset = SKPoint.Empty;
+    }
+
+    private void OnZoomCanvasPaint(object? sender, SKPaintSurfaceEventArgs e)
+    {
+        var canvas = e.Surface.Canvas;
+        canvas.Clear(SKColors.Transparent);
+
+        var image = _zoomImage ?? _viewModel.CardImage;
+        var info = e.Info;
+        if (image == null || info.Width <= 0 || info.Height <= 0) return;
+
+        float fit = Math.Min((float)info.Width / image.Width, (float)info.Height / image.Height);
+        float w = image.Width * fit * _zoomScale;
+        float h = image.Height * fit * _zoomScale;
+        float x = (info.Width - w) / 2f + _zoomOffset.X;
+        float y = (info.Height - h) / 2f + _zoomOffset.Y;
+        var dest = new SKRect(x, y, x + w, y + h);
+
+        float radius = 0.045f * w;
+        canvas.Save();
+        canvas.ClipRoundRect(new SKRoundRect(dest, radius), antialias: true);
+        using var paint = new SKPaint { IsAntialias = true };
+        canvas.DrawImage(image, dest, new SKSamplingOptions(SKCubicResampler.Mitchell), paint);
+        canvas.Restore();
+    }
+
+    private void OnZoomCanvasTouch(object? sender, SKTouchEventArgs e)
+    {
+        e.Handled = true;
+        switch (e.ActionType)
+        {
+            case SKTouchAction.Pressed:
+                _zoomTouches[e.Id] = e.Location;
+                if (_zoomTouches.Count == 1)
+                {
+                    _zoomTapStart = e.Location;
+                    _zoomTapMoved = false;
+                }
+                else if (_zoomTouches.Count == 2)
+                {
+                    _zoomTapMoved = true;
+                    var pts = _zoomTouches.Values.ToArray();
+                    _pinchStartDistance = Math.Max(1f, SKPoint.Distance(pts[0], pts[1]));
+                    _pinchStartScale = _zoomScale;
+                }
+                break;
+
+            case SKTouchAction.Moved:
+                if (!_zoomTouches.TryGetValue(e.Id, out var previous)) break;
+                _zoomTouches[e.Id] = e.Location;
+
+                if (_zoomTouches.Count >= 2)
+                {
+                    var pts = _zoomTouches.Values.ToArray();
+                    var distance = SKPoint.Distance(pts[0], pts[1]);
+                    _zoomScale = Math.Clamp(_pinchStartScale * distance / _pinchStartDistance, 1f, 4f);
+                    if (_zoomScale <= 1.01f) _zoomOffset = SKPoint.Empty;
+                }
+                else
+                {
+                    if (SKPoint.Distance(_zoomTapStart, e.Location) > LongPressSlopPx)
+                        _zoomTapMoved = true;
+                    if (_zoomScale > 1f)
+                        _zoomOffset += e.Location - previous;
+                }
+                ZoomCanvas.InvalidateSurface();
+                break;
+
+            case SKTouchAction.Released:
+            case SKTouchAction.Cancelled:
+                _zoomTouches.Remove(e.Id);
+                if (_zoomTouches.Count == 0 && !_zoomTapMoved && e.ActionType == SKTouchAction.Released)
+                    SafeAsync.Run(CloseZoomAsync, "CardDetail.ZoomClose");
+                break;
+        }
+    }
+
+    #endregion
 
     private static SolidColorBrush ResolveAccentBrush()
     {

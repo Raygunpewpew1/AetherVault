@@ -12,6 +12,7 @@ public sealed class MtgJsonDeckImportResult
 {
     public int DeckId { get; set; }
     public int CardsAdded { get; set; }
+    /// <summary>Cards (name, or uuid when unnamed) that could not be resolved even after name/Scryfall fallbacks.</summary>
     public List<string> MissingUuids { get; set; } = [];
     public bool Success => DeckId > 0;
 }
@@ -124,8 +125,7 @@ public class MtgJsonDeckImporter
         var uuids = allCards.Select(x => x.Card.Uuid).Where(u => !string.IsNullOrWhiteSpace(u)).Distinct().ToArray();
         progress?.Report($"Resolving {uuids.Length} cards...");
         var cardMap = await _cardRepo.GetCardsAsync(uuids);
-        var missing = uuids.Where(u => !cardMap.ContainsKey(u)).ToList();
-        result.MissingUuids = missing;
+        var unresolvedNames = new List<string>();
 
         // Fallback cache: resolve missing cards by name+set or ScryfallId (avoids repeated DB calls).
         var fallbackCache = new Dictionary<string, Card?>(StringComparer.OrdinalIgnoreCase);
@@ -177,7 +177,10 @@ public class MtgJsonDeckImporter
             ct.ThrowIfCancellationRequested();
             var card = await ResolveCardAsync(mtgCard);
             if (card == null || string.IsNullOrEmpty(card.Uuid))
+            {
+                unresolvedNames.Add(string.IsNullOrWhiteSpace(mtgCard.Name) ? mtgCard.Uuid : mtgCard.Name);
                 continue;
+            }
             if (section == "Commander" && firstCommanderCard != null && card.Uuid == firstCommanderCard.Uuid)
                 continue; // already added by SetCommanderAsync
             if (section == "Commander" && !allowMultipleCommanders)
@@ -190,6 +193,7 @@ public class MtgJsonDeckImporter
                 result.CardsAdded += quantity;
         }
 
+        result.MissingUuids = unresolvedNames;
         return result;
     }
 }

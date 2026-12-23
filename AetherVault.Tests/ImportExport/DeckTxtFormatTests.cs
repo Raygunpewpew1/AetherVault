@@ -143,4 +143,119 @@ public class DeckTxtFormatTests
         Assert.Equal("Sideboard", lines[5].Section);
         Assert.Equal("MMA", lines[5].SetCode);
     }
+
+    [Fact]
+    public void Parse_MoxfieldFoilMarker_StripsMarkerAndKeepsSetNumber()
+    {
+        var lines = DeckTxtFormat.Parse("1 Sol Ring (C21) 263 *F*\n1 Arcane Signet (CMM) 1 *E*\n", out _);
+        Assert.Equal(2, lines.Count);
+        Assert.Equal("Sol Ring", lines[0].CardName);
+        Assert.Equal("C21", lines[0].SetCode);
+        Assert.Equal("263", lines[0].CollectorNumber);
+        Assert.Equal("Arcane Signet", lines[1].CardName);
+    }
+
+    [Fact]
+    public void Parse_ArchidektCategoriesAndTags_MapSections()
+    {
+        var txt = """
+            1x Atraxa, Praetors' Voice (cm2) 10 [Commander{top}] ^Have,#37d67a^
+            1x Sol Ring (c21) 263 [Ramp]
+            1x Swords to Plowshares (sta) 10 [Maybeboard{noDeck}{noPrice},Removal]
+            1x Pyroblast (ice) 213 [Sideboard]
+            """;
+        var lines = DeckTxtFormat.Parse(txt, out _, out int skipped);
+
+        Assert.Equal(1, skipped);
+        Assert.Equal(3, lines.Count);
+        Assert.Equal("Atraxa, Praetors' Voice", lines[0].CardName);
+        Assert.Equal("Commander", lines[0].Section);
+        Assert.Equal("cm2", lines[0].SetCode);
+        Assert.Equal("Sol Ring", lines[1].CardName);
+        Assert.Equal("Main", lines[1].Section);
+        Assert.Equal("Pyroblast", lines[2].CardName);
+        Assert.Equal("Sideboard", lines[2].Section);
+    }
+
+    [Fact]
+    public void Parse_ArenaAboutBlock_ReadsNameAndSkipsHeader()
+    {
+        var txt = """
+            About
+            Name Mono Red Aggro
+
+            Deck
+            4 Monastery Swiftspear (KTK) 118
+
+            Sideboard
+            2 Abrade (DMU) 114
+            """;
+        var lines = DeckTxtFormat.Parse(txt, out var meta);
+        Assert.Equal("Mono Red Aggro", meta);
+        Assert.Equal(2, lines.Count);
+        Assert.Equal("Main", lines[0].Section);
+        Assert.Equal("Sideboard", lines[1].Section);
+    }
+
+    [Fact]
+    public void Parse_MaybeboardHeader_SkipsCards()
+    {
+        var lines = DeckTxtFormat.Parse("4 Opt\nMaybeboard\n1 Negate\n", out _, out int skipped);
+        Assert.Single(lines);
+        Assert.Equal(1, skipped);
+    }
+
+    [Fact]
+    public void Parse_HeaderlessBlankLineAfter60_IsSideboard()
+    {
+        var txt = "20 Mountain\n20 Lightning Bolt\n20 Goblin Guide\n\n3 Smash to Smithereens\n2 Abrade\n";
+        var lines = DeckTxtFormat.Parse(txt, out _);
+        Assert.Equal(5, lines.Count);
+        Assert.All(lines.Take(3), l => Assert.Equal("Main", l.Section));
+        Assert.All(lines.Skip(3), l => Assert.Equal("Sideboard", l.Section));
+    }
+
+    [Fact]
+    public void Parse_HeaderlessCommanderBlock_IsCommander()
+    {
+        var txt = "1 Krenko, Mob Boss\n\n60 Mountain\n39 Goblin Guide\n";
+        var lines = DeckTxtFormat.Parse(txt, out _);
+        Assert.Equal("Commander", lines[0].Section);
+        Assert.Equal("Main", lines[1].Section);
+    }
+
+    [Fact]
+    public void Parse_HeaderlessSingleBlock_StaysMain()
+    {
+        var lines = DeckTxtFormat.Parse("1 Sol Ring\n1 Arcane Signet\n", out _);
+        Assert.All(lines, l => Assert.Equal("Main", l.Section));
+    }
+
+    [Theory]
+    [InlineData("Fire/Ice", "Fire // Ice")]
+    [InlineData("Fire / Ice", "Fire // Ice")]
+    [InlineData("Opt", null)]
+    [InlineData("Who/What/When", null)]
+    public void NormalizeSplitCardName_HandlesSingleSlash(string input, string? expected) =>
+        Assert.Equal(expected, CardImportResolver.NormalizeSplitCardName(input));
+
+    [Theory]
+    [InlineData("Commander{top}", "Commander")]
+    [InlineData("Ramp,Draw", "Main")]
+    [InlineData("Sideboard", "Sideboard")]
+    [InlineData("Maybeboard{noDeck}", null)]
+    [InlineData("", "Main")]
+    public void Sections_Classify_MapsThirdPartyBoards(string input, string? expected) =>
+        Assert.Equal(expected, DeckCsvV1.Sections.Classify(input));
+
+    [Theory]
+    [InlineData("4", true, 4)]
+    [InlineData("4x", true, 4)]
+    [InlineData("", true, 1)]
+    [InlineData("two", false, 0)]
+    public void TryParseQuantity_HandlesCommonInputs(string input, bool ok, int expected)
+    {
+        Assert.Equal(ok, CsvImportHelpers.TryParseQuantity(input, out var qty));
+        if (ok) Assert.Equal(expected, qty);
+    }
 }

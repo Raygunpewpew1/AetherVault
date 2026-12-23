@@ -383,7 +383,18 @@ public static class SqlQueries
             c.setCode AS SetCode,
             s.name AS SetName,
             c.number AS Number,
-            ci.scryfallId AS ScryfallId
+            ci.scryfallId AS ScryfallId,
+            c.asciiName AS AsciiName,
+            CASE
+                WHEN COALESCE(c.isOnlineOnly, 0) = 1 OR COALESCE(c.isOversized, 0) = 1 THEN 6
+                WHEN COALESCE(c.isFunny, 0) = 1 THEN 4
+                WHEN COALESCE(c.isPromo, 0) = 1 THEN 2
+                ELSE 0
+            END
+            + CASE WHEN s.type IN ('box', 'promo', 'memorabilia', 'funny', 'alchemy', 'token',
+                                   'masterpiece', 'minigame', 'vanguard', 'treasure_chest') THEN 1 ELSE 0 END
+            AS PrintingRank,
+            s.releaseDate AS ReleaseDate
         FROM cards c
         LEFT JOIN cardIdentifiers ci ON c.uuid = ci.uuid
         LEFT JOIN sets s ON c.setCode = s.code
@@ -399,7 +410,10 @@ public static class SqlQueries
             c.setCode AS SetCode,
             s.name AS SetName,
             c.number AS Number,
-            ti.scryfallId AS ScryfallId
+            ti.scryfallId AS ScryfallId,
+            NULL AS AsciiName,
+            8 AS PrintingRank,
+            s.releaseDate AS ReleaseDate
         FROM tokens c
         LEFT JOIN tokenIdentifiers ti ON c.uuid = ti.uuid
         LEFT JOIN sets s ON c.setCode = s.code

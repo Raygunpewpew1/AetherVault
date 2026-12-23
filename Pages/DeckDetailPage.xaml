@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:controls="clr-namespace:AetherVault.Controls"
@@ -8,21 +8,24 @@
              xmlns:constants="clr-namespace:AetherVault.Constants"
              xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
              x:Class="AetherVault.Pages.DeckDetailPage"
-             Title="{Binding Deck.Name}"
+             Title="Deck"
              BackgroundColor="{StaticResource Background}"
              Shell.TabBarIsVisible="False"
              x:DataType="vm:DeckDetailViewModel">
 
     <ContentPage.ToolbarItems>
         <ToolbarItem Text="Undo"
+                     IconImageSource="{x:Static icons:Icons.Undo}"
                      Command="{Binding UndoDeckEditCommand}"
                      Order="Primary"
                      Priority="0" />
         <ToolbarItem Text="Select"
+                     IconImageSource="{x:Static icons:Icons.Select}"
                      Command="{Binding ToggleSelectionModeCommand}"
                      Order="Primary"
                      Priority="1" />
         <ToolbarItem Text="More"
+                     IconImageSource="{x:Static icons:Icons.Overflow}"
                      Clicked="OnDeckDetailMoreClicked"
                      Order="Primary"
                      Priority="2" />
@@ -31,24 +34,28 @@
     <Grid x:Name="DeckDetailRoot"
           RowDefinitions="Auto,Auto,Auto,*,Auto">
 
-        <!-- Row 0: Build header — commander slot, progress toward target, validation chip. Always visible. -->
+        <!-- Row 0: Build header — commander art, deck name, progress, price, validation. -->
         <Border Grid.Row="0"
-                Padding="12,10"
+                Padding="16,12,16,14"
                 BackgroundColor="{StaticResource Surface}"
                 StrokeThickness="0">
-            <Grid ColumnDefinitions="Auto,*,Auto"
-                  ColumnSpacing="12">
+            <Grid ColumnDefinitions="Auto,*"
+                  ColumnSpacing="14">
 
                 <!-- Commander slot (commander-zone formats only): thumbnail or "choose" placeholder. -->
                 <Border Grid.Column="0"
-                        WidthRequest="46"
-                        HeightRequest="64"
+                        WidthRequest="64"
+                        HeightRequest="89"
                         StrokeShape="RoundRectangle 6"
-                        Stroke="{StaticResource CardBackground}"
+                        Stroke="{StaticResource FilterHairline}"
                         StrokeThickness="1"
                         BackgroundColor="{StaticResource CardBackground}"
+                        VerticalOptions="Start"
                         IsVisible="{Binding IsCommanderZoneFormat}"
                         SemanticProperties.Hint="Commander — tap to view, change, or choose">
+                    <Border.Shadow>
+                        <Shadow Brush="Black" Offset="0,3" Radius="8" Opacity="0.5" />
+                    </Border.Shadow>
                     <Border.GestureRecognizers>
                         <TapGestureRecognizer Tapped="OnCommanderSlotTapped" />
                     </Border.GestureRecognizers>
@@ -59,46 +66,57 @@
                                                   HorizontalOptions="Fill"
                                                   VerticalOptions="Fill"
                                                   IsVisible="{Binding HasNoCommander, Converter={StaticResource InvertedBool}}" />
-                        <controls:TintedIcon Glyph="{x:Static icons:Icons.Crown}"
-                                             Size="18"
-                                             TintColor="{StaticResource TextSecondary}"
+                        <VerticalStackLayout Spacing="4"
                                              HorizontalOptions="Center"
                                              VerticalOptions="Center"
                                              InputTransparent="True"
-                                             IsVisible="{Binding HasNoCommander}" />
+                                             IsVisible="{Binding HasNoCommander}">
+                            <controls:TintedIcon Glyph="{x:Static icons:Icons.Crown}"
+                                                 Size="20"
+                                                 TintColor="{StaticResource Primary}"
+                                                 HorizontalOptions="Center" />
+                            <Label Text="Choose"
+                                   FontSize="10"
+                                   TextColor="{StaticResource Primary}"
+                                   HorizontalOptions="Center" />
+                        </VerticalStackLayout>
                     </Grid>
                 </Border>
 
-                <!-- Progress -->
                 <VerticalStackLayout Grid.Column="1"
-                                     Spacing="5"
+                                     Spacing="6"
                                      VerticalOptions="Center">
-                    <Grid ColumnDefinitions="*,Auto"
-                          ColumnSpacing="8">
-                        <Label Grid.Column="0"
+                    <Label Text="{Binding Deck.Name}"
+                           FontSize="20"
+                           FontAttributes="Bold"
+                           TextColor="{StaticResource TextPrimary}"
+                           LineBreakMode="TailTruncation"
+                           MaxLines="2" />
+                    <VerticalStackLayout Spacing="2">
+                        <Label VerticalOptions="Center"
                                LineBreakMode="TailTruncation"
-                               MaxLines="1"
-                               VerticalOptions="Center">
+                               MaxLines="1">
                             <Label.FormattedText>
                                 <FormattedString>
                                     <Span Text="{Binding DeckFormat}"
-                                          FontSize="12"
+                                          FontSize="13"
                                           TextColor="{StaticResource TextSecondary}" />
-                                    <Span Text="  " />
+                                    <Span Text="  ·  "
+                                          FontSize="13"
+                                          TextColor="{StaticResource TextSecondary}" />
                                     <Span Text="{Binding DeckProgressText}"
-                                          FontSize="15"
+                                          FontSize="13"
                                           FontAttributes="Bold"
                                           TextColor="{StaticResource TextPrimary}" />
                                 </FormattedString>
                             </Label.FormattedText>
                         </Label>
-                        <Label Grid.Column="1"
-                               Text="{Binding DeckPriceSummaryDisplay}"
-                               FontSize="11"
+                        <Label Text="{Binding DeckPriceSummaryDisplay}"
+                               FontSize="13"
+                               FontAttributes="Bold"
                                TextColor="{StaticResource Accent}"
-                               VerticalOptions="Center"
                                IsVisible="{Binding ShowDeckPrices}" />
-                    </Grid>
+                    </VerticalStackLayout>
                     <ProgressBar Progress="{Binding DeckProgressFraction}"
                                  ProgressColor="{StaticResource Primary}"
                                  BackgroundColor="{StaticResource CardBackground}"
@@ -107,68 +125,108 @@
                             <DataTrigger TargetType="ProgressBar"
                                          Binding="{Binding IsDeckProgressComplete}"
                                          Value="True">
-                                <Setter Property="ProgressColor" Value="{StaticResource Accent}" />
+                                <Setter Property="ProgressColor" Value="{StaticResource LegalGreen}" />
                             </DataTrigger>
                         </ProgressBar.Triggers>
                     </ProgressBar>
-                </VerticalStackLayout>
 
-                <!-- Validation chip -->
-                <Border Grid.Column="2"
-                        BackgroundColor="{StaticResource CardBackground}"
-                        StrokeThickness="0"
-                        StrokeShape="RoundRectangle 10"
-                        Padding="10,6"
-                        VerticalOptions="Center"
-                        IsVisible="{Binding ShowValidationDetailsEntry}">
-                    <Border.GestureRecognizers>
-                        <TapGestureRecognizer Command="{Binding ShowValidationDetailsCommand}" />
-                    </Border.GestureRecognizers>
-                    <HorizontalStackLayout Spacing="6">
-                        <controls:TintedIcon Glyph="{x:Static icons:Icons.Warning}"
-                                             Size="12"
-                                             TintColor="#FFB74D"
-                                             VerticalOptions="Center" />
-                        <Label Text="{x:Static constants:UserMessages.ValidationDetailsButton}"
-                               FontSize="12"
-                               TextColor="#FFB74D"
-                               VerticalOptions="Center" />
-                    </HorizontalStackLayout>
-                </Border>
+                    <!-- Validation chip -->
+                    <Border BackgroundColor="#33FFB74D"
+                            StrokeThickness="0"
+                            StrokeShape="RoundRectangle 12"
+                            Padding="10,5"
+                            HorizontalOptions="Start"
+                            IsVisible="{Binding ShowValidationDetailsEntry}">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding ShowValidationDetailsCommand}" />
+                        </Border.GestureRecognizers>
+                        <HorizontalStackLayout Spacing="6">
+                            <controls:TintedIcon Glyph="{x:Static icons:Icons.Warning}"
+                                                 Size="12"
+                                                 TintColor="#FFB74D"
+                                                 VerticalOptions="Center" />
+                            <Label Text="{x:Static constants:UserMessages.ValidationDetailsButton}"
+                                   FontSize="12"
+                                   FontAttributes="Bold"
+                                   TextColor="#FFB74D"
+                                   VerticalOptions="Center" />
+                        </HorizontalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
             </Grid>
         </Border>
 
-        <!-- Row 1: Two tabs — Cards / Insights -->
-        <Grid Grid.Row="1"
-              ColumnDefinitions="*,*"
-              BackgroundColor="{StaticResource Surface}"
-              HeightRequest="48"
-              ColumnSpacing="0">
-            <Border Grid.Column="0" StrokeThickness="0" Padding="4,6">
-                <Border.GestureRecognizers>
-                    <TapGestureRecognizer Command="{Binding SelectCardsCommand}" />
-                </Border.GestureRecognizers>
-                <VerticalStackLayout Spacing="2" HorizontalOptions="Center" VerticalOptions="Center">
-                    <HorizontalStackLayout Spacing="6" HorizontalOptions="Center">
-                        <controls:TintedIcon Glyph="{x:Static icons:Icons.List}" Size="13" TintColor="{Binding Tab0Color}" VerticalOptions="Center" />
-                        <Label Text="Cards" FontSize="13" FontAttributes="{Binding Tab0Font}" TextColor="{Binding Tab0Color}" VerticalOptions="Center" />
-                    </HorizontalStackLayout>
-                    <BoxView HeightRequest="2" Color="{Binding Tab0Color}" Opacity="{Binding Tab0Indicator}" HorizontalOptions="Fill" />
-                </VerticalStackLayout>
+        <!-- Row 1: Segmented Cards / Insights toggle -->
+        <Border Grid.Row="1"
+                BackgroundColor="{StaticResource Surface}"
+                StrokeThickness="0"
+                Padding="16,0,16,12">
+            <Border BackgroundColor="{StaticResource Background}"
+                    StrokeThickness="0"
+                    StrokeShape="RoundRectangle 12"
+                    Padding="4"
+                    HeightRequest="44">
+                <Grid ColumnDefinitions="*,*"
+                      ColumnSpacing="4">
+                    <Border Grid.Column="0"
+                            StrokeThickness="0"
+                            StrokeShape="RoundRectangle 9"
+                            BackgroundColor="Transparent">
+                        <Border.Triggers>
+                            <DataTrigger TargetType="Border"
+                                         Binding="{Binding IsCardsTab}"
+                                         Value="True">
+                                <Setter Property="BackgroundColor" Value="{StaticResource CardBackground}" />
+                            </DataTrigger>
+                        </Border.Triggers>
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding SelectCardsCommand}" />
+                        </Border.GestureRecognizers>
+                        <HorizontalStackLayout Spacing="6"
+                                               HorizontalOptions="Center"
+                                               VerticalOptions="Center">
+                            <controls:TintedIcon Glyph="{x:Static icons:Icons.List}"
+                                                 Size="14"
+                                                 TintColor="{Binding Tab0Color}"
+                                                 VerticalOptions="Center" />
+                            <Label Text="Cards"
+                                   FontSize="14"
+                                   FontAttributes="{Binding Tab0Font}"
+                                   TextColor="{Binding Tab0Color}"
+                                   VerticalOptions="Center" />
+                        </HorizontalStackLayout>
+                    </Border>
+                    <Border Grid.Column="1"
+                            StrokeThickness="0"
+                            StrokeShape="RoundRectangle 9"
+                            BackgroundColor="Transparent">
+                        <Border.Triggers>
+                            <DataTrigger TargetType="Border"
+                                         Binding="{Binding IsInsightsTab}"
+                                         Value="True">
+                                <Setter Property="BackgroundColor" Value="{StaticResource CardBackground}" />
+                            </DataTrigger>
+                        </Border.Triggers>
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding SelectInsightsCommand}" />
+                        </Border.GestureRecognizers>
+                        <HorizontalStackLayout Spacing="6"
+                                               HorizontalOptions="Center"
+                                               VerticalOptions="Center">
+                            <controls:TintedIcon Glyph="{x:Static icons:Icons.Stats}"
+                                                 Size="14"
+                                                 TintColor="{Binding Tab1Color}"
+                                                 VerticalOptions="Center" />
+                            <Label Text="Insights"
+                                   FontSize="14"
+                                   FontAttributes="{Binding Tab1Font}"
+                                   TextColor="{Binding Tab1Color}"
+                                   VerticalOptions="Center" />
+                        </HorizontalStackLayout>
+                    </Border>
+                </Grid>
             </Border>
-            <Border Grid.Column="1" StrokeThickness="0" Padding="4,6">
-                <Border.GestureRecognizers>
-                    <TapGestureRecognizer Command="{Binding SelectInsightsCommand}" />
-                </Border.GestureRecognizers>
-                <VerticalStackLayout Spacing="2" HorizontalOptions="Center" VerticalOptions="Center">
-                    <HorizontalStackLayout Spacing="6" HorizontalOptions="Center">
-                        <controls:TintedIcon Glyph="{x:Static icons:Icons.Stats}" Size="13" TintColor="{Binding Tab1Color}" VerticalOptions="Center" />
-                        <Label Text="Insights" FontSize="13" FontAttributes="{Binding Tab1Font}" TextColor="{Binding Tab1Color}" VerticalOptions="Center" />
-                    </HorizontalStackLayout>
-                    <BoxView HeightRequest="2" Color="{Binding Tab1Color}" Opacity="{Binding Tab1Indicator}" HorizontalOptions="Fill" />
-                </VerticalStackLayout>
-            </Border>
-        </Grid>
+        </Border>
 
         <!-- Row 2: Bulk edit toolbar (selection mode) -->
         <Border Grid.Row="2"
@@ -286,34 +344,37 @@
                                     HorizontalOptions="Fill"
                                     IsVisible="{Binding IsInsightsTab}" />
 
-            <!-- Icon FAB: fixed 52×52, no stroke (avoids dark ring on some platforms), light shadow only. -->
+            <!-- Extended FAB: no stroke (avoids dark ring on some platforms), soft shadow only. -->
             <Border HorizontalOptions="End"
                     VerticalOptions="End"
                     Margin="0,0,16,16"
-                    WidthRequest="52"
                     HeightRequest="52"
+                    Padding="18,0,22,0"
                     ZIndex="100"
                     StrokeShape="RoundRectangle 26"
                     Stroke="Transparent"
                     StrokeThickness="0"
-                    BackgroundColor="{StaticResource Accent}"
-                    Shadow="{Shadow Brush=Black, Offset='0,2', Radius=8, Opacity=0.22}"
-                    IsVisible="{Binding IsCardsTab}">
-                <ImageButton Clicked="OnAddCardsClicked"
-                        BackgroundColor="Transparent"
-                        Padding="12"
-                        WidthRequest="52"
-                        HeightRequest="52"
-                        CornerRadius="26"
-                        BorderWidth="0"
-                        Source="{x:Static icons:Icons.Add}"
-                        Aspect="AspectFit"
-                        SemanticProperties.Description="{x:Static constants:UserMessages.DeckDetailFabAddCards}"
-                        SemanticProperties.Hint="Search and add cards to this deck">
-                    <ImageButton.Behaviors>
-                        <toolkit:IconTintColorBehavior TintColor="Black" />
-                    </ImageButton.Behaviors>
-                </ImageButton>
+                    BackgroundColor="{StaticResource Primary}"
+                    Shadow="{Shadow Brush=Black, Offset='0,4', Radius=12, Opacity=0.4}"
+                    IsVisible="{Binding IsCardsTab}"
+                    SemanticProperties.Description="{x:Static constants:UserMessages.DeckDetailFabAddCards}"
+                    SemanticProperties.Hint="Search and add cards to this deck">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnAddCardsClicked" />
+                </Border.GestureRecognizers>
+                <HorizontalStackLayout Spacing="8"
+                                       VerticalOptions="Center"
+                                       InputTransparent="True">
+                    <controls:TintedIcon Glyph="{x:Static icons:Icons.Add}"
+                                         Size="20"
+                                         TintColor="{StaticResource OnPrimary}"
+                                         VerticalOptions="Center" />
+                    <Label Text="Add cards"
+                           FontSize="15"
+                           FontAttributes="Bold"
+                           TextColor="{StaticResource OnPrimary}"
+                           VerticalOptions="Center" />
+                </HorizontalStackLayout>
             </Border>
         </Grid>
 

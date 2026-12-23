@@ -48,11 +48,18 @@ internal sealed class CardImportResolver(ICardRepository cardRepo)
             }
 
             var normalizedName = NormalizeKey(name);
-            if (string.IsNullOrEmpty(normalizedName) ||
-                !_index.ByName.TryGetValue(normalizedName, out var candidates) ||
-                candidates.Count == 0)
-            {
+            if (string.IsNullOrEmpty(normalizedName))
                 return null;
+
+            if (!_index.ByName.TryGetValue(normalizedName, out var candidates) || candidates.Count == 0)
+            {
+                var splitName = NormalizeSplitCardName(normalizedName);
+                if (splitName == null ||
+                    !_index.ByName.TryGetValue(splitName, out candidates) ||
+                    candidates.Count == 0)
+                {
+                    return null;
+                }
             }
 
             var normalizedSet = NormalizeKey(set);
@@ -190,7 +197,7 @@ internal sealed class CardImportResolver(ICardRepository cardRepo)
         }
     }
 
-    internal sealed record ImportCandidate(string Uuid, string SetCode, string? SetName);
+    internal sealed record ImportCandidate(string Uuid, string SetCode, string? SetName, int PrintingRank, string ReleaseDate);
 
     internal sealed class ImportLookupIndex
     {
@@ -230,24 +237,42 @@ internal sealed class CardImportResolver(ICardRepository cardRepo)
                 }
             }
 
-            var candidate = new ImportCandidate(row.Uuid, row.SetCode, row.SetName);
-            AddNameCandidate(index.ByName, row.Name, candidate);
-            AddNameCandidate(index.ByName, row.FaceName, candidate);
+            var candidate = new ImportCandidate(row.Uuid, row.SetCode, row.SetName, row.PrintingRank, row.ReleaseDate ?? "");
+            var name = NormalizeKey(row.Name);
+            var faceName = NormalizeKey(row.FaceName);
+            var asciiName = NormalizeKey(row.AsciiName);
+            AddNameCandidate(index.ByName, name, candidate);
+            if (!faceName.Equals(name, StringComparison.OrdinalIgnoreCase))
+                AddNameCandidate(index.ByName, faceName, candidate);
+            if (!asciiName.Equals(name, StringComparison.OrdinalIgnoreCase) &&
+                !asciiName.Equals(faceName, StringComparison.OrdinalIgnoreCase))
+                AddNameCandidate(index.ByName, asciiName, candidate);
+        }
+
+        // Name-only matches take candidates[0]: prefer regular paper printings, newest first.
+        foreach (var list in index.ByName.Values)
+        {
+            if (list.Count > 1)
+                list.Sort(CompareCandidates);
         }
 
         return index;
     }
 
+    private static int CompareCandidates(ImportCandidate a, ImportCandidate b)
+    {
+        int byRank = a.PrintingRank.CompareTo(b.PrintingRank);
+        if (byRank != 0) return byRank;
+        return string.CompareOrdinal(b.ReleaseDate, a.ReleaseDate);
+    }
+
     private static void AddNameCandidate(
         Dictionary<string, List<ImportCandidate>> byName,
-        string? name,
+        string normalized,
         ImportCandidate candidate)
     {
-        var normalized = NormalizeKey(name);
         if (string.IsNullOrEmpty(normalized))
-        {
             return;
-        }
 
         if (!byName.TryGetValue(normalized, out var candidates))
         {
@@ -255,19 +280,25 @@ internal sealed class CardImportResolver(ICardRepository cardRepo)
             return;
         }
 
-        for (int i = 0; i < candidates.Count; i++)
-        {
-            if (candidates[i].Uuid == candidate.Uuid)
-            {
-                return;
-            }
-        }
-
         candidates.Add(candidate);
     }
 
     private static string NormalizeKey(string? value) =>
         string.IsNullOrWhiteSpace(value) ? "" : value.Trim();
+
+    /// <summary>"Fire/Ice" or "Fire / Ice" → "Fire // Ice" (MTGO and some CSV exports use a single slash).</summary>
+    internal static string? NormalizeSplitCardName(string name)
+    {
+        int slash = name.IndexOf('/');
+        if (slash <= 0 || slash >= name.Length - 1)
+            return null;
+        if (name.IndexOf('/', slash + 1) != -1)
+            return null;
+
+        var left = name[..slash].Trim();
+        var right = name[(slash + 1)..].Trim();
+        return left.Length == 0 || right.Length == 0 ? null : $"{left} // {right}";
+    }
 
     private static string BuildSetNumberKey(string? set, string? number)
     {

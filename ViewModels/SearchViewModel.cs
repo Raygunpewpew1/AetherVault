@@ -202,6 +202,21 @@ public partial class SearchViewModel : BaseViewModel, ISearchFilterTarget
             });
         };
 
+        PricePreferences.PriceDisplayPreferencesChanged += (_, _) =>
+        {
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                if (_grid == null) return;
+                if (!PricePreferences.PricesDataEnabled)
+                {
+                    _grid.ClearAllPrices();
+                    return;
+                }
+                var range = _grid.GetVisibleRange();
+                _gridPriceLoadService.LoadVisiblePrices(_grid, range.start, range.end);
+            });
+        };
+
         RefreshRecentSearches();
 
         PropertyChanged += (_, e) =>
@@ -233,6 +248,8 @@ public partial class SearchViewModel : BaseViewModel, ISearchFilterTarget
     {
         _setsBrowseCache.Clear();
         FilteredSets.Clear();
+        StatusIsError = false;
+        StatusMessage = UserMessages.StatusClear;
     }
 
     /// <summary>Called by SearchPage when the card grid is created.</summary>

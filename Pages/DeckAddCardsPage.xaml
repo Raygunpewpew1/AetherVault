@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:material="http://schemas.enisn-projects.io/dotnet/maui/uraniumui/material"
@@ -193,68 +193,33 @@
         <!-- Bottom: targets + commit only when staging applies; commander flow gets its hint up top. -->
         <Border Grid.Row="2"
                 BackgroundColor="{StaticResource Surface}"
-                Stroke="{StaticResource CardBackground}"
-                StrokeThickness="1"
-                StrokeShape="RoundRectangle 16,16,0,0"
-                Padding="14,12,14,14"
-                Margin="0,6,0,0"
+                StrokeThickness="0"
+                StrokeShape="RoundRectangle 20,20,0,0"
+                Padding="16,12,16,14"
+                Shadow="{Shadow Brush=Black, Offset='0,-2', Radius=12, Opacity=0.35}"
                 IsVisible="{Binding IsStagedAddActive}">
             <VerticalStackLayout Spacing="10">
-                <Grid ColumnDefinitions="Auto,*,*"
+                <Grid ColumnDefinitions="*,Auto"
                       ColumnSpacing="8">
-                    <Label Grid.Column="0"
-                           Text="{x:Static constants:UserMessages.DeckAddTargetPickerTitle}"
-                           FontSize="12"
-                           TextColor="{StaticResource TextSecondary}"
-                           VerticalOptions="Center" />
+                    <Label Text="{Binding StagedAddSummaryText}"
+                           FontSize="14"
+                           TextColor="{StaticResource TextPrimary}"
+                           FontAttributes="Bold"
+                           VerticalOptions="Center"
+                           LineBreakMode="WordWrap" />
                     <Button Grid.Column="1"
-                            Text="{x:Static constants:UserMessages.DeckAddTargetMainShort}"
-                            Command="{Binding SetAddModalTargetMainCommand}"
-                            FontSize="13"
-                            Padding="12,10"
-                            CornerRadius="10"
-                            TextColor="{StaticResource TextPrimary}"
-                            BackgroundColor="{StaticResource CardBackground}">
-                        <Button.Triggers>
-                            <DataTrigger TargetType="Button"
-                                         Binding="{Binding IsAddModalTargetMain}"
-                                         Value="True">
-                                <Setter Property="BackgroundColor" Value="{StaticResource Accent}" />
-                                <Setter Property="TextColor" Value="Black" />
-                            </DataTrigger>
-                        </Button.Triggers>
-                    </Button>
-                    <Button Grid.Column="2"
-                            Text="{x:Static constants:UserMessages.DeckAddTargetSideboardShort}"
-                            Command="{Binding SetAddModalTargetSideboardCommand}"
-                            FontSize="13"
-                            Padding="12,10"
-                            CornerRadius="10"
-                            TextColor="{StaticResource TextPrimary}"
-                            BackgroundColor="{StaticResource CardBackground}">
-                        <Button.Triggers>
-                            <DataTrigger TargetType="Button"
-                                         Binding="{Binding IsAddModalTargetSideboard}"
-                                         Value="True">
-                                <Setter Property="BackgroundColor" Value="{StaticResource Accent}" />
-                                <Setter Property="TextColor" Value="Black" />
-                            </DataTrigger>
-                        </Button.Triggers>
-                    </Button>
+                            Text="Clear"
+                            Command="{Binding ClearStagedAddsCommand}"
+                            IsVisible="{Binding HasStagedAddItems}"
+                            Style="{StaticResource TextButton}"
+                            VerticalOptions="Center" />
                 </Grid>
-
-                <Label Text="{Binding StagedAddSummaryText}"
-                       FontSize="13"
-                       TextColor="{StaticResource TextPrimary}"
-                       FontAttributes="Bold"
-                       LineBreakMode="WordWrap" />
 
                 <uranium:ExpanderView IsExpanded="False"
                                       IsVisible="{Binding HasStagedAddItems}">
                     <uranium:ExpanderView.Header>
                         <Label Text="{x:Static constants:UserMessages.DeckAddStagingReviewTitle}"
-                               FontSize="12"
-                               FontAttributes="Bold"
+                               FontSize="13"
                                TextColor="{StaticResource TextSecondary}"
                                VerticalOptions="Center" />
                     </uranium:ExpanderView.Header>
@@ -264,69 +229,110 @@
                                     Margin="0,4,0,0">
                         <CollectionView.ItemTemplate>
                             <DataTemplate x:DataType="vm:StagedDeckAddItem">
-                                <Grid Padding="0,6"
-                                      ColumnDefinitions="*,Auto,Auto,Auto"
+                                <Grid Padding="0,4"
+                                      ColumnDefinitions="*,Auto"
                                       ColumnSpacing="10"
                                       VerticalOptions="Center">
-                                    <Label Grid.Column="0"
-                                           Text="{Binding Card.Name}"
+                                    <Label Text="{Binding Card.Name}"
                                            TextColor="{StaticResource TextPrimary}"
                                            FontSize="14"
                                            LineBreakMode="TailTruncation"
                                            VerticalOptions="Center" />
-                                    <Button Grid.Column="1"
-                                            Text="−"
-                                            Command="{Binding Source={RelativeSource AncestorType={x:Type pages:DeckAddCardsPage}}, Path=BindingContext.DecrementStagedAddQuantityCommand}"
-                                            CommandParameter="{Binding .}"
-                                            WidthRequest="40"
-                                            HeightRequest="40"
-                                            Padding="0"
-                                            FontSize="18"
+                                    <Border Grid.Column="1"
                                             BackgroundColor="{StaticResource CardBackground}"
-                                            TextColor="{StaticResource TextPrimary}"
-                                            CornerRadius="10" />
-                                    <Label Grid.Column="2"
-                                           Text="{Binding Quantity}"
-                                           FontSize="15"
-                                           FontAttributes="Bold"
-                                           TextColor="{StaticResource TextPrimary}"
-                                           VerticalOptions="Center"
-                                           WidthRequest="28"
-                                           HorizontalTextAlignment="Center" />
-                                    <Button Grid.Column="3"
-                                            Text="+"
-                                            Command="{Binding Source={RelativeSource AncestorType={x:Type pages:DeckAddCardsPage}}, Path=BindingContext.IncrementStagedAddQuantityCommand}"
-                                            CommandParameter="{Binding .}"
-                                            WidthRequest="40"
-                                            HeightRequest="40"
-                                            Padding="0"
-                                            FontSize="18"
-                                            BackgroundColor="{StaticResource Accent}"
-                                            TextColor="Black"
-                                            CornerRadius="10" />
+                                            StrokeThickness="0"
+                                            StrokeShape="RoundRectangle 18"
+                                            HeightRequest="36">
+                                        <HorizontalStackLayout Spacing="0">
+                                            <Button Text="−"
+                                                    Command="{Binding Source={RelativeSource AncestorType={x:Type pages:DeckAddCardsPage}}, Path=BindingContext.DecrementStagedAddQuantityCommand}"
+                                                    CommandParameter="{Binding .}"
+                                                    WidthRequest="36"
+                                                    HeightRequest="36"
+                                                    Padding="0"
+                                                    FontSize="18"
+                                                    BackgroundColor="Transparent"
+                                                    TextColor="{StaticResource TextPrimary}" />
+                                            <Label Text="{Binding Quantity}"
+                                                   FontSize="14"
+                                                   FontAttributes="Bold"
+                                                   TextColor="{StaticResource TextPrimary}"
+                                                   VerticalOptions="Center"
+                                                   MinimumWidthRequest="16"
+                                                   HorizontalTextAlignment="Center" />
+                                            <Button Text="+"
+                                                    Command="{Binding Source={RelativeSource AncestorType={x:Type pages:DeckAddCardsPage}}, Path=BindingContext.IncrementStagedAddQuantityCommand}"
+                                                    CommandParameter="{Binding .}"
+                                                    WidthRequest="36"
+                                                    HeightRequest="36"
+                                                    Padding="0"
+                                                    FontSize="18"
+                                                    BackgroundColor="Transparent"
+                                                    TextColor="{StaticResource Primary}" />
+                                        </HorizontalStackLayout>
+                                    </Border>
                                 </Grid>
                             </DataTemplate>
                         </CollectionView.ItemTemplate>
                     </CollectionView>
                 </uranium:ExpanderView>
 
-                <Grid ColumnDefinitions="*,Auto"
+                <Grid ColumnDefinitions="Auto,*"
                       ColumnSpacing="10">
-                    <Button Grid.Column="0"
+                    <!-- Segmented target: Main / Side -->
+                    <Border BackgroundColor="{StaticResource Background}"
+                            StrokeThickness="0"
+                            StrokeShape="RoundRectangle 24"
+                            Padding="4"
+                            HeightRequest="48">
+                        <HorizontalStackLayout Spacing="4">
+                            <Button Text="{x:Static constants:UserMessages.DeckAddTargetMainShort}"
+                                    Command="{Binding SetAddModalTargetMainCommand}"
+                                    FontSize="13"
+                                    Padding="14,0"
+                                    HeightRequest="40"
+                                    CornerRadius="20"
+                                    TextColor="{StaticResource TextSecondary}"
+                                    BackgroundColor="Transparent">
+                                <Button.Triggers>
+                                    <DataTrigger TargetType="Button"
+                                                 Binding="{Binding IsAddModalTargetMain}"
+                                                 Value="True">
+                                        <Setter Property="BackgroundColor" Value="{StaticResource CardBackground}" />
+                                        <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
+                                        <Setter Property="FontAttributes" Value="Bold" />
+                                    </DataTrigger>
+                                </Button.Triggers>
+                            </Button>
+                            <Button Text="{x:Static constants:UserMessages.DeckAddTargetSideboardShort}"
+                                    Command="{Binding SetAddModalTargetSideboardCommand}"
+                                    FontSize="13"
+                                    Padding="14,0"
+                                    HeightRequest="40"
+                                    CornerRadius="20"
+                                    TextColor="{StaticResource TextSecondary}"
+                                    BackgroundColor="Transparent">
+                                <Button.Triggers>
+                                    <DataTrigger TargetType="Button"
+                                                 Binding="{Binding IsAddModalTargetSideboard}"
+                                                 Value="True">
+                                        <Setter Property="BackgroundColor" Value="{StaticResource CardBackground}" />
+                                        <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
+                                        <Setter Property="FontAttributes" Value="Bold" />
+                                    </DataTrigger>
+                                </Button.Triggers>
+                            </Button>
+                        </HorizontalStackLayout>
+                    </Border>
+                    <Button Grid.Column="1"
                             Text="{Binding AddStagedCardsToDeckButtonText}"
                             Command="{Binding AddStagedCardsToDeckCommand}"
-                            BackgroundColor="{StaticResource Accent}"
-                            TextColor="Black"
-                            CornerRadius="12"
-                            Padding="16,14"
+                            BackgroundColor="{StaticResource Primary}"
+                            TextColor="{StaticResource OnPrimary}"
+                            CornerRadius="24"
+                            HeightRequest="48"
+                            FontSize="15"
                             FontAttributes="Bold" />
-                    <Button Grid.Column="1"
-                            Text="Clear"
-                            Command="{Binding ClearStagedAddsCommand}"
-                            BackgroundColor="{StaticResource CardBackground}"
-                            TextColor="{StaticResource TextPrimary}"
-                            CornerRadius="12"
-                            Padding="16,14" />
                 </Grid>
             </VerticalStackLayout>
         </Border>
