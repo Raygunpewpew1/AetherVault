@@ -43,7 +43,7 @@
 
             <!-- Tagline -->
             <Label x:Name="TaglineLabel"
-                   Text="No account, no cloud, no life-counter"
+                   Text="Browse and track your cards offline"
                    FontSize="15"
                    TextColor="{StaticResource TextSecondary}"
                    HorizontalOptions="Center"

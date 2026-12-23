@@ -47,8 +47,8 @@ public partial class OtherPrintingsPage : ContentPage
     private async Task OnPrintingSelectedAsync(string? uuid)
     {
         _viewModel.PrintingSelected -= OnPrintingSelected;
+        // Complete before popping: OnDisappearing would otherwise resolve the result as null.
+        _tcs.TrySetResult(uuid);
         await Navigation.PopModalAsync();
-        if (!_tcs.Task.IsCompleted)
-            _tcs.TrySetResult(uuid);
     }
 }

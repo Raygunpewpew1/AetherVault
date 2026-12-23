@@ -12,38 +12,33 @@
              BackgroundColor="{StaticResource Background}"
              x:DataType="vm:DecksViewModel">
 
-    <Grid RowDefinitions="Auto,Auto,*">
+    <Grid RowDefinitions="Auto,*">
 
-        <!-- Header: title, status, layout toggle -->
-        <Border Grid.Row="0"
-                Style="{StaticResource CardStyle}"
-                Margin="16,12,16,8"
-                Padding="16,12">
+        <VerticalStackLayout Grid.Row="0"
+                             Padding="{StaticResource ThicknessPageChrome}"
+                             Spacing="{StaticResource Spacing12}">
             <Grid ColumnDefinitions="*,Auto"
                   ColumnSpacing="8">
-                <VerticalStackLayout Grid.Column="0" Spacing="4">
-                    <Label Text="My Decks"
-                           FontSize="22"
-                           FontAttributes="Bold"
-                           TextColor="{StaticResource TextPrimary}" />
-                    <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
-                        <ActivityIndicator IsRunning="{Binding IsBusy}"
-                                           IsVisible="{Binding IsBusy}"
-                                           HeightRequest="16"
-                                           WidthRequest="16"
-                                           Color="{StaticResource Accent}" />
-                        <Label Text="{Binding StatusDisplayText}"
-                               FontSize="13"
-                               TextColor="{Binding StatusTextColor}"
-                               VerticalOptions="Center" />
-                    </HorizontalStackLayout>
-                </VerticalStackLayout>
+                <HorizontalStackLayout Grid.Column="0"
+                                       Spacing="8"
+                                       VerticalOptions="Center">
+                    <ActivityIndicator IsRunning="{Binding IsBusy}"
+                                       IsVisible="{Binding IsBusy}"
+                                       HeightRequest="16"
+                                       WidthRequest="16"
+                                       Color="{StaticResource Accent}" />
+                    <Label Text="{Binding StatusDisplayText}"
+                           FontSize="{StaticResource FontSizeCaption}"
+                           TextColor="{Binding StatusTextColor}"
+                           VerticalOptions="Center"
+                           LineBreakMode="TailTruncation" />
+                </HorizontalStackLayout>
                 <HorizontalStackLayout Grid.Column="1"
                                        Spacing="4"
                                        VerticalOptions="Center">
                     <ImageButton Command="{Binding SelectDeckHubLayoutListCommand}"
-                                 WidthRequest="40"
-                                 HeightRequest="40"
+                                 WidthRequest="44"
+                                 HeightRequest="44"
                                  Padding="8"
                                  CornerRadius="10"
                                  Source="{x:Static icons:Icons.List}"
@@ -62,8 +57,8 @@
                         </ImageButton.Triggers>
                     </ImageButton>
                     <ImageButton Command="{Binding SelectDeckHubLayoutTilesCommand}"
-                                 WidthRequest="40"
-                                 HeightRequest="40"
+                                 WidthRequest="44"
+                                 HeightRequest="44"
                                  Padding="8"
                                  CornerRadius="10"
                                  Source="{x:Static icons:Icons.Grid}"
@@ -83,37 +78,37 @@
                     </ImageButton>
                 </HorizontalStackLayout>
             </Grid>
-        </Border>
 
-        <!-- Primary CTA + deck tools -->
-        <VerticalStackLayout Grid.Row="1"
-                             Margin="16,0,16,8"
-                             Spacing="8">
-            <Button Clicked="OnNewDeckClicked"
-                    Text="New deck"
-                    BackgroundColor="{StaticResource Accent}"
-                    TextColor="Black"
-                    FontSize="17"
-                    FontAttributes="Bold"
-                    CornerRadius="12"
-                    HeightRequest="52"
-                    HorizontalOptions="Fill"
-                    BorderWidth="0"
-                    ImageSource="{x:Static icons:Icons.Add}" />
-            <Button Clicked="OnDeckToolsClicked"
-                    Text="Deck tools"
-                    BackgroundColor="{StaticResource Surface}"
-                    TextColor="{StaticResource TextPrimary}"
-                    FontSize="14"
-                    CornerRadius="12"
-                    HeightRequest="44"
-                    HorizontalOptions="Fill"
-                    BorderWidth="0"
-                    SemanticProperties.Hint="Import, export, or browse sample decks" />
+            <Grid ColumnDefinitions="*,Auto"
+                  ColumnSpacing="8">
+                <Button Grid.Column="0"
+                        Clicked="OnNewDeckClicked"
+                        Text="New deck"
+                        BackgroundColor="{StaticResource Accent}"
+                        TextColor="{StaticResource OnPrimary}"
+                        FontSize="16"
+                        FontAttributes="Bold"
+                        CornerRadius="12"
+                        HeightRequest="48"
+                        HorizontalOptions="Fill"
+                        BorderWidth="0"
+                        ImageSource="{x:Static icons:Icons.Add}" />
+                <Button Grid.Column="1"
+                        Clicked="OnDeckToolsClicked"
+                        Text="Tools"
+                        BackgroundColor="{StaticResource CardBackground}"
+                        TextColor="{StaticResource TextPrimary}"
+                        FontSize="14"
+                        CornerRadius="12"
+                        HeightRequest="48"
+                        Padding="16,0"
+                        BorderWidth="0"
+                        SemanticProperties.Hint="Import, export, or browse sample decks" />
+            </Grid>
         </VerticalStackLayout>
 
         <!-- Content area -->
-        <Grid Grid.Row="2" BackgroundColor="{StaticResource Background}">
+        <Grid Grid.Row="1" BackgroundColor="{StaticResource Background}">
 
             <!-- List layout -->
             <CollectionView ItemsSource="{Binding Decks}"
@@ -249,7 +244,7 @@
                                      Margin="32"
                                      IconGlyph="{x:Static icons:Icons.Decks}"
                                      Message="No decks yet"
-                                     SecondaryMessage="Tap &quot;New deck&quot; above to create your first deck, then add cards from Search or your Collection." />
+                                     SecondaryMessage="Create a deck, then add cards from Search or your Collection." />
         </Grid>
 
     </Grid>

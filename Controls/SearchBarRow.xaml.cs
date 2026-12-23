@@ -48,4 +48,19 @@ public partial class SearchBarRow : ContentView
     }
 
     public void FocusSearch() => SearchEntry.Focus();
+
+    public void DismissKeyboard()
+    {
+        SearchEntry.EntryView.Unfocus();
+#if ANDROID
+        var activity = Platform.CurrentActivity;
+        var focused = activity?.CurrentFocus ?? activity?.Window?.DecorView;
+        if (focused?.WindowToken is { } token
+            && activity?.GetSystemService(Android.Content.Context.InputMethodService) is Android.Views.InputMethods.InputMethodManager imm)
+        {
+            imm.HideSoftInputFromWindow(token, Android.Views.InputMethods.HideSoftInputFlags.None);
+            focused.ClearFocus();
+        }
+#endif
+    }
 }

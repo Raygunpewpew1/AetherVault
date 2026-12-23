@@ -4,7 +4,7 @@ namespace AetherVault.Controls;
 
 /// <summary>
 /// 48×48 toolbar icon (24px SVG via <see cref="Core.Icons"/>).
-/// Tints TextSecondary by default, Primary when <see cref="IsActive"/>.
+    /// Tints TextPrimary by default, Primary when <see cref="IsActive"/>.
 /// </summary>
 public partial class IconButton : ContentView
 {
@@ -32,7 +32,7 @@ public partial class IconButton : ContentView
         nameof(ToolTip), typeof(string), typeof(IconButton), string.Empty);
 
     public static readonly BindableProperty TintColorProperty = BindableProperty.Create(
-        nameof(TintColor), typeof(Color), typeof(IconButton), Colors.Gray);
+        nameof(TintColor), typeof(Color), typeof(IconButton), Colors.White);
 
     public string Glyph
     {
@@ -86,6 +86,7 @@ public partial class IconButton : ContentView
     {
         InitializeComponent();
         UpdateShowBadge();
+        UpdateTint();
         Loaded += (_, _) => UpdateTint();
     }
 
@@ -93,12 +94,12 @@ public partial class IconButton : ContentView
 
     private void UpdateTint()
     {
-        Color secondary = Colors.Gray;
+        Color idle = Colors.White;
         Color primary = Colors.Teal;
-        if (Application.Current?.Resources.TryGetValue("TextSecondary", out var s) == true && s is Color sc)
-            secondary = sc;
+        if (Application.Current?.Resources.TryGetValue("TextPrimary", out var s) == true && s is Color sc)
+            idle = sc;
         if (Application.Current?.Resources.TryGetValue("Primary", out var p) == true && p is Color pc)
             primary = pc;
-        TintColor = IsActive ? primary : secondary;
+        TintColor = IsActive ? primary : idle;
     }
 }

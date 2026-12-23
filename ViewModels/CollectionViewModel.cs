@@ -50,6 +50,8 @@ public partial class CollectionViewModel : BaseViewModel, ISearchFilterTarget
     public partial bool IsCollectionEmpty { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SortChipText))]
+    [NotifyPropertyChangedFor(nameof(SortModeIndex))]
     public partial CollectionSortMode SortMode { get; set; } = CollectionSortMode.Manual;
 
     [ObservableProperty]
@@ -70,11 +72,24 @@ public partial class CollectionViewModel : BaseViewModel, ISearchFilterTarget
     /// Uses a picker instead of a stepper so two-way binding is reliable and we skip useless "≥1" (matches almost every row).
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CollectionMinQtyChipText))]
     public partial int CollectionFilterMinQtyPickerIndex { get; set; }
 
     /// <summary>Labels for <see cref="CollectionFilterMinQtyPickerIndex"/> (Any, 2+, …, 30+).</summary>
     public IReadOnlyList<string> CollectionMinQtyPickerOptions { get; } =
         ["Any", .. Enumerable.Range(2, 29).Select(static i => $"{i}+")];
+
+    /// <summary>Readable chip text for the minimum-copies filter.</summary>
+    public string CollectionMinQtyChipText =>
+        CollectionFilterMinQtyPickerIndex <= 0
+            ? "Copies: Any"
+            : $"Copies: {CollectionMinQtyPickerOptions[CollectionFilterMinQtyPickerIndex]}";
+
+    [RelayCommand]
+    private void ToggleFoilOnly() => CollectionFilterFoilOnly = !CollectionFilterFoilOnly;
+
+    [RelayCommand]
+    private void ToggleEtchedOnly() => CollectionFilterEtchedOnly = !CollectionFilterEtchedOnly;
 
     public string FiltersButtonText
     {
@@ -121,6 +136,11 @@ public partial class CollectionViewModel : BaseViewModel, ISearchFilterTarget
 
     /// <summary>Single-line summary for the collection toolbar (card totals).</summary>
     public string CollectionStatsSummary => $"{TotalCards} cards · {UniqueCards} unique";
+
+    public string SortChipText =>
+        SortModeIndex >= 0 && SortModeIndex < SortModeOptions.Count
+            ? $"Sort: {SortModeOptions[SortModeIndex]}"
+            : "Sort";
 
     public int SortModeIndex
     {
@@ -508,7 +528,6 @@ public partial class CollectionViewModel : BaseViewModel, ISearchFilterTarget
 
             var totalCards = displayedTotal;
             var uniqueCards = displayedUnique;
-            var statusMessage = $"{displayedTotal} cards ({displayedUnique} unique)";
             Logger.LogStuff($"[CollectionUI] ApplyFilterAndSort: hasData branch, setting IsCollectionEmpty=false, count={filtered.Length}", LogLevel.Debug);
             MainThread.BeginInvokeOnMainThread(() =>
             {
@@ -516,7 +535,7 @@ public partial class CollectionViewModel : BaseViewModel, ISearchFilterTarget
                 IsCollectionEmpty = false;
                 TotalCards = totalCards;
                 UniqueCards = uniqueCards;
-                StatusMessage = statusMessage;
+                StatusMessage = UserMessages.StatusClear;
 
                 if (_grid != null)
                 {

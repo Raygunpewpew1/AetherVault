@@ -8,6 +8,7 @@
              x:Class="AetherVault.Pages.MtgJsonDecksPage"
              Title="Sample Decks"
              BackgroundColor="{StaticResource Background}"
+             Shell.TabBarIsVisible="False"
              x:DataType="vm:MtgJsonDecksViewModel">
 
     <Grid RowDefinitions="Auto,Auto,*">

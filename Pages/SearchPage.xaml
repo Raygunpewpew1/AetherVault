@@ -116,7 +116,8 @@
         <controls:EmptyState Grid.Row="1"
                              IsVisible="{Binding ShowCardGridEmptyState}"
                              IconGlyph="{x:Static icons:Icons.Search}"
-                             Message="{Binding CardsEmptyMessage}" />
+                             Message="{Binding CardsEmptyMessage}"
+                             SecondaryMessage="{Binding CardsEmptySecondaryMessage}" />
 
         <CollectionView Grid.Row="1"
                         ItemsSource="{Binding RecentSearches}"

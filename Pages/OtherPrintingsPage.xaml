@@ -46,7 +46,7 @@
             <CollectionView.ItemTemplate>
                 <DataTemplate x:DataType="models:OtherPrintingSummary">
                     <Border Margin="0,0,0,8"
-                            Padding="12,10"
+                            Padding="8"
                             Stroke="{StaticResource FilterHairline}"
                             StrokeThickness="1"
                             StrokeShape="RoundRectangle 8"
@@ -55,8 +55,19 @@
                             <TapGestureRecognizer Command="{Binding Source={RelativeSource AncestorType={x:Type viewmodels:OtherPrintingsViewModel}}, Path=SelectPrintingCommand}"
                                                   CommandParameter="{Binding .}" />
                         </Border.GestureRecognizers>
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                            <VerticalStackLayout Spacing="2">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                            <Border StrokeShape="RoundRectangle 4"
+                                    StrokeThickness="0"
+                                    BackgroundColor="{StaticResource CardBackground}"
+                                    WidthRequest="46"
+                                    HeightRequest="64">
+                                <controls:CachedCardImage CardUuid="{Binding ImageId}"
+                                                          ImageSize="small"
+                                                          InputTransparent="True" />
+                            </Border>
+                            <VerticalStackLayout Grid.Column="1"
+                                                 Spacing="2"
+                                                 VerticalOptions="Center">
                                 <Label Text="{Binding TitleText}"
                                        FontSize="15"
                                        FontAttributes="Bold"
@@ -67,7 +78,7 @@
                                        LineBreakMode="TailTruncation"
                                        TextColor="{StaticResource TextSecondary}" />
                             </VerticalStackLayout>
-                            <Label Grid.Column="1"
+                            <Label Grid.Column="2"
                                    Text="{Binding OwnershipBadge}"
                                    FontSize="11"
                                    FontAttributes="Bold"

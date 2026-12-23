@@ -6,6 +6,7 @@ namespace AetherVault.Models;
 public sealed class OtherPrintingSummary
 {
     public string Uuid { get; init; } = "";
+    public string ScryfallId { get; init; } = "";
     public string SetCode { get; init; } = "";
     public string SetName { get; init; } = "";
     public string Number { get; init; } = "";
@@ -15,6 +16,13 @@ public sealed class OtherPrintingSummary
     public int CollectionQuantity { get; init; }
     public bool IsFoilOwned { get; init; }
     public bool IsEtchedOwned { get; init; }
+
+    /// <summary>Image cache key — Scryfall ID when known, else UUID (matches <c>Card.ImageId</c>).</summary>
+    public string ImageId => string.IsNullOrEmpty(ScryfallId) ? Uuid : ScryfallId;
+
+    public string SetCodeUpper => SetCode.ToUpperInvariant();
+
+    public string ReleaseYear => TryGetReleaseYear(SetReleaseDate) ?? "";
 
     public bool IsOwned => CollectionQuantity > 0;
     public bool ShowOwnershipBadge => IsOwned;

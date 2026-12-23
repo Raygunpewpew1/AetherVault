@@ -374,6 +374,7 @@ public class CardRepository : ICardRepository
                 list.Add(new OtherPrintingSummary
                 {
                     Uuid = row.Uuid ?? "",
+                    ScryfallId = row.ScryfallId ?? "",
                     SetCode = row.SetCode ?? "",
                     SetName = row.SetName ?? "",
                     Number = row.Number ?? "",
@@ -393,6 +394,7 @@ public class CardRepository : ICardRepository
     private sealed class OtherPrintingDbRow
     {
         public string? Uuid { get; set; }
+        public string? ScryfallId { get; set; }
         public string? SetCode { get; set; }
         public string? SetName { get; set; }
         public string? Number { get; set; }

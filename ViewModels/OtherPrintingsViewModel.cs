@@ -24,6 +24,8 @@ public partial class OtherPrintingsViewModel : ObservableObject
     public void Configure(IReadOnlyList<OtherPrintingSummary> printings)
     {
         _all = printings;
+        OnPropertyChanged(nameof(TotalCount));
+        OnPropertyChanged(nameof(HeaderSubtitle));
         SearchQuery = "";
         ApplyFilter();
     }

@@ -16,10 +16,8 @@
                              Padding="{StaticResource ThicknessPageChrome}"
                              Spacing="{StaticResource Spacing12}">
 
-            <controls:PageHeader Title="Collection" />
-
             <controls:SearchBarRow Text="{Binding SearchText, Mode=TwoWay}"
-                                   Placeholder="Name">
+                                   Placeholder="Search collection">
                 <controls:SearchBarRow.Actions>
                     <HorizontalStackLayout Spacing="{StaticResource Spacing4}"
                                            VerticalOptions="Center">
@@ -38,64 +36,114 @@
                 </controls:SearchBarRow.Actions>
             </controls:SearchBarRow>
 
-            <!-- Collection-only row filters (moved to sheet in a later step) -->
-            <HorizontalStackLayout Spacing="{StaticResource Spacing8}"
-                                   VerticalOptions="Center">
-                <HorizontalStackLayout Spacing="{StaticResource Spacing4}"
+            <ScrollView Orientation="Horizontal"
+                        HorizontalScrollBarVisibility="Never">
+                <HorizontalStackLayout Spacing="{StaticResource Spacing8}"
                                        VerticalOptions="Center">
-                    <CheckBox IsChecked="{Binding CollectionFilterFoilOnly}"
-                              VerticalOptions="Center"
-                              Color="{StaticResource Primary}" />
-                    <Label Text="Foil only"
-                           FontSize="{StaticResource FontSizeCaption}"
-                           TextColor="{StaticResource TextSecondary}"
-                           VerticalOptions="Center" />
-                </HorizontalStackLayout>
-                <HorizontalStackLayout Spacing="{StaticResource Spacing4}"
-                                       VerticalOptions="Center">
-                    <CheckBox IsChecked="{Binding CollectionFilterEtchedOnly}"
-                              VerticalOptions="Center"
-                              Color="{StaticResource Primary}" />
-                    <Label Text="Etched only"
-                           FontSize="{StaticResource FontSizeCaption}"
-                           TextColor="{StaticResource TextSecondary}"
-                           VerticalOptions="Center" />
-                </HorizontalStackLayout>
-                <Label Text="Min copies"
-                       FontSize="{StaticResource FontSizeCaption}"
-                       TextColor="{StaticResource TextSecondary}"
-                       VerticalOptions="Center" />
-                <Picker Title=""
-                        ItemsSource="{Binding CollectionMinQtyPickerOptions}"
-                        SelectedIndex="{Binding CollectionFilterMinQtyPickerIndex, Mode=TwoWay}"
-                        FontSize="{StaticResource FontSizeCaption}"
-                        TextColor="{StaticResource TextPrimary}"
-                        WidthRequest="92"
-                        VerticalOptions="Center" />
-            </HorizontalStackLayout>
+                    <Border Padding="14,8"
+                            StrokeThickness="0"
+                            StrokeShape="RoundRectangle 16"
+                            BackgroundColor="{StaticResource CardBackground}">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding ToggleFoilOnlyCommand}" />
+                        </Border.GestureRecognizers>
+                        <Border.Triggers>
+                            <DataTrigger TargetType="Border"
+                                         Binding="{Binding CollectionFilterFoilOnly}"
+                                         Value="True">
+                                <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                            </DataTrigger>
+                        </Border.Triggers>
+                        <Label Text="Foil"
+                               FontSize="{StaticResource FontSizeBody}"
+                               FontAttributes="Bold"
+                               TextColor="{StaticResource TextPrimary}"
+                               VerticalOptions="Center">
+                            <Label.Triggers>
+                                <DataTrigger TargetType="Label"
+                                             Binding="{Binding CollectionFilterFoilOnly}"
+                                             Value="True">
+                                    <Setter Property="TextColor" Value="{StaticResource OnPrimary}" />
+                                </DataTrigger>
+                            </Label.Triggers>
+                        </Label>
+                    </Border>
 
-            <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto"
+                    <Border Padding="14,8"
+                            StrokeThickness="0"
+                            StrokeShape="RoundRectangle 16"
+                            BackgroundColor="{StaticResource CardBackground}">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding ToggleEtchedOnlyCommand}" />
+                        </Border.GestureRecognizers>
+                        <Border.Triggers>
+                            <DataTrigger TargetType="Border"
+                                         Binding="{Binding CollectionFilterEtchedOnly}"
+                                         Value="True">
+                                <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                            </DataTrigger>
+                        </Border.Triggers>
+                        <Label Text="Etched"
+                               FontSize="{StaticResource FontSizeBody}"
+                               FontAttributes="Bold"
+                               TextColor="{StaticResource TextPrimary}"
+                               VerticalOptions="Center">
+                            <Label.Triggers>
+                                <DataTrigger TargetType="Label"
+                                             Binding="{Binding CollectionFilterEtchedOnly}"
+                                             Value="True">
+                                    <Setter Property="TextColor" Value="{StaticResource OnPrimary}" />
+                                </DataTrigger>
+                            </Label.Triggers>
+                        </Label>
+                    </Border>
+
+                    <Border Padding="14,8"
+                            StrokeThickness="0"
+                            StrokeShape="RoundRectangle 16"
+                            BackgroundColor="{StaticResource CardBackground}">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnCopiesChipTapped" />
+                        </Border.GestureRecognizers>
+                        <Grid>
+                            <Label Text="{Binding CollectionMinQtyChipText}"
+                                   FontSize="{StaticResource FontSizeBody}"
+                                   FontAttributes="Bold"
+                                   TextColor="{StaticResource TextPrimary}"
+                                   VerticalOptions="Center"
+                                   InputTransparent="True" />
+                            <Picker x:Name="CopiesPicker"
+                                    ItemsSource="{Binding CollectionMinQtyPickerOptions}"
+                                    SelectedIndex="{Binding CollectionFilterMinQtyPickerIndex, Mode=TwoWay}"
+                                    Title="Copies"
+                                    Opacity="0"
+                                    HorizontalOptions="Fill"
+                                    VerticalOptions="Fill" />
+                        </Grid>
+                    </Border>
+                </HorizontalStackLayout>
+            </ScrollView>
+
+            <Grid ColumnDefinitions="*,Auto,Auto"
                   ColumnSpacing="{StaticResource Spacing8}">
-                <Label Grid.Column="0"
-                       Text="{Binding CollectionStatsSummary}"
-                       FontSize="{StaticResource FontSizeCaption}"
-                       FontAttributes="Bold"
-                       TextColor="{StaticResource TextPrimary}"
-                       VerticalOptions="Center"
-                       LineBreakMode="NoWrap" />
+                <VerticalStackLayout Grid.Column="0"
+                                     Spacing="2"
+                                     VerticalOptions="Center">
+                    <Label Text="{Binding CollectionStatsSummary}"
+                           FontSize="{StaticResource FontSizeCaption}"
+                           FontAttributes="Bold"
+                           TextColor="{StaticResource TextPrimary}"
+                           LineBreakMode="TailTruncation" />
+                    <Label x:Name="CollectionStatus"
+                           Text="{Binding StatusDisplayText}"
+                           FontSize="{StaticResource FontSizeCaption}"
+                           LineBreakMode="TailTruncation"
+                           MaxLines="1"
+                           TextColor="{Binding StatusTextColor}"
+                           IsVisible="{Binding ShowStatusLine}" />
+                </VerticalStackLayout>
 
-                <Label Grid.Column="1"
-                       x:Name="CollectionStatus"
-                       Text="{Binding StatusDisplayText}"
-                       FontSize="{StaticResource FontSizeCaption}"
-                       LineBreakMode="TailTruncation"
-                       MaxLines="1"
-                       VerticalOptions="Center"
-                       VerticalTextAlignment="Center"
-                       TextColor="{Binding StatusTextColor}"
-                       IsVisible="{Binding ShowStatusLine}" />
-
-                <HorizontalStackLayout Grid.Column="2"
+                <HorizontalStackLayout Grid.Column="1"
                                        IsVisible="{Binding IsImportingPrices}"
                                        Spacing="{StaticResource Spacing4}"
                                        VerticalOptions="Center">
@@ -109,7 +157,7 @@
                            VerticalOptions="Center" />
                 </HorizontalStackLayout>
 
-                <ActivityIndicator Grid.Column="3"
+                <ActivityIndicator Grid.Column="1"
                                    x:Name="CollectionLoading"
                                    IsRunning="{Binding IsBusy}"
                                    IsVisible="{Binding IsBusy}"
@@ -118,14 +166,31 @@
                                    VerticalOptions="Center"
                                    Color="{StaticResource Primary}" />
 
-                <Picker Grid.Column="4"
-                        ItemsSource="{Binding SortModeOptions}"
-                        SelectedIndex="{Binding SortModeIndex, Mode=TwoWay}"
-                        Title="Sort"
-                        FontSize="{StaticResource FontSizeCaption}"
-                        TextColor="{StaticResource TextPrimary}"
-                        WidthRequest="158"
-                        VerticalOptions="Center" />
+                <Border Grid.Column="2"
+                        Padding="12,6"
+                        StrokeThickness="0"
+                        StrokeShape="RoundRectangle 16"
+                        BackgroundColor="{StaticResource CardBackground}"
+                        VerticalOptions="Center">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnSortChipTapped" />
+                    </Border.GestureRecognizers>
+                    <Grid>
+                        <Label Text="{Binding SortChipText}"
+                               FontSize="{StaticResource FontSizeCaption}"
+                               FontAttributes="Bold"
+                               TextColor="{StaticResource TextPrimary}"
+                               VerticalOptions="Center"
+                               InputTransparent="True" />
+                        <Picker x:Name="SortPicker"
+                                ItemsSource="{Binding SortModeOptions}"
+                                SelectedIndex="{Binding SortModeIndex, Mode=TwoWay}"
+                                Title="Sort"
+                                Opacity="0"
+                                HorizontalOptions="Fill"
+                                VerticalOptions="Fill" />
+                    </Grid>
+                </Border>
             </Grid>
         </VerticalStackLayout>
 
@@ -139,7 +204,8 @@
                   HorizontalOptions="Fill"
                   MinimumHeightRequest="200">
                 <controls:EmptyState IconGlyph="{x:Static icons:Icons.Collection}"
-                                     Message="Your collection is empty" />
+                                     Message="Your collection is empty"
+                                     SecondaryMessage="Search for a card, then add it from the card page." />
             </Grid>
             <controls:CardGrid x:Name="CollectionGrid"
                                IsVisible="{Binding IsCollectionEmpty, Converter={StaticResource InvertedBool}}"

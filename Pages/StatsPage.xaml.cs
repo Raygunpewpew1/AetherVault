@@ -26,9 +26,7 @@ public partial class StatsPage : ContentPage
 
     private void UpdatePriceRowVisibility()
     {
-        bool coll = PricePreferences.PricesDataEnabled && PricePreferences.CollectionPriceDisplayEnabled;
-        TotalValueCaptionLabel.IsVisible = coll;
-        TotalValueLabel.IsVisible = coll;
+        UpdateCollectionStatsUi();
     }
 
     protected override void OnAppearing()
@@ -52,7 +50,10 @@ public partial class StatsPage : ContentPage
         var stats = _viewModel.Stats;
         TotalCardsLabel.Text = stats.TotalCards.ToString();
         UniqueCardsLabel.Text = stats.UniqueCards.ToString();
-        TotalValueLabel.Text = stats.TotalValue > 0 ? $"${stats.TotalValue:F2}" : "—";
+        bool showValue = PricePreferences.PricesDataEnabled && PricePreferences.CollectionPriceDisplayEnabled;
+        TotalValueLabel.Text = !showValue
+            ? "Off"
+            : stats.TotalValue > 0 ? $"${stats.TotalValue:F2}" : "—";
         AvgCMCLabel.Text = stats.AvgCmc.ToString("F2");
         FoilCountLabel.Text = stats.FoilCount.ToString();
 

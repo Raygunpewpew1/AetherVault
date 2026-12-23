@@ -53,6 +53,7 @@ public partial class SearchPage : ContentPage
     protected override void OnDisappearing()
     {
         base.OnDisappearing();
+        CardsSearchRow.DismissKeyboard();
         CardGrid.OnSleep();
     }
 

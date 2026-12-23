@@ -3,7 +3,6 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:controls="clr-namespace:AetherVault.Controls"
              xmlns:skia="clr-namespace:SkiaSharp.Views.Maui.Controls;assembly=SkiaSharp.Views.Maui.Controls"
-             xmlns:material="http://schemas.enisn-projects.io/dotnet/maui/uraniumui/material"
              xmlns:uranium="http://schemas.enisn-projects.io/dotnet/maui/uraniumui"
              xmlns:models="clr-namespace:AetherVault.Models"
              xmlns:core="clr-namespace:AetherVault.Core"
@@ -12,7 +11,8 @@
              x:Name="DetailScreen"
              Title="Card Details"
              BackgroundColor="{StaticResource Background}"
-             Shell.PresentationMode="Animated">
+             Shell.PresentationMode="Animated"
+             Shell.TabBarIsVisible="False">
 
     <ContentPage.ToolbarItems>
         <ToolbarItem Text="Share"
@@ -27,344 +27,444 @@
         <BackButtonBehavior Command="{Binding BindingContext.BackCommand, Source={x:Reference DetailScreen}}" />
     </Shell.BackButtonBehavior>
 
+    <ContentPage.Resources>
+        <Style x:Key="SectionTitle" TargetType="Label">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="FontAttributes" Value="Bold" />
+            <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
+            <Setter Property="VerticalOptions" Value="Center" />
+        </Style>
+        <Style x:Key="MetaPill" TargetType="Border">
+            <Setter Property="BackgroundColor" Value="{StaticResource CardBackground}" />
+            <Setter Property="StrokeThickness" Value="0" />
+            <Setter Property="StrokeShape" Value="RoundRectangle 14" />
+            <Setter Property="Padding" Value="10,4" />
+            <Setter Property="VerticalOptions" Value="Center" />
+        </Style>
+    </ContentPage.Resources>
+
     <Grid RowDefinitions="*,Auto,Auto">
 
         <ScrollView Grid.Row="0">
-            <!-- SwipeGestureContainer wraps the content instead of overlaying it.
-                 This allows children (buttons, expanders) to receive touches while
-                 still capturing horizontal swipes for navigation. -->
+            <!-- SwipeGestureContainer wraps the content instead of overlaying it so children
+                 (buttons, expanders) still receive touches while horizontal swipes navigate. -->
             <controls:SwipeGestureContainer x:Name="SwipeContainer">
                 <VerticalStackLayout x:Name="CardContentRoot"
-                                     Padding="16"
-                                     Spacing="8">
+                                     Padding="0,0,0,24"
+                                     Spacing="0">
 
-                    <Border x:Name="CardArtChrome"
-                            StrokeShape="RoundRectangle 12"
-                            StrokeThickness="0"
-                            HeightRequest="380"
-                            HorizontalOptions="Center"
-                            WidthRequest="272">
-                        <Border x:Name="CardFlipHost"
-                                BackgroundColor="Transparent"
-                                AnchorX="0.5"
-                                AnchorY="0.5"
-                                HorizontalOptions="Fill"
-                                VerticalOptions="Fill">
-                        <Grid>
-                            <skia:SKCanvasView x:Name="CardImageView"
-                                               PaintSurface="OnCardImagePaint"
-                                               EnableTouchEvents="True"
-                                               Touch="CardImageView_Touch"
-                                               HeightRequest="380"
-                                               WidthRequest="272" />
-                            <ActivityIndicator x:Name="ImageLoading"
-                                               IsRunning="{Binding IsImageLoading}"
-                                               IsVisible="{Binding IsImageLoading}"
-                                               VerticalOptions="Center"
-                                               HorizontalOptions="Center"
-                                               Color="{StaticResource Primary}" />
-                            <VerticalStackLayout x:Name="ImageFallback"
-                                                 IsVisible="{Binding CardImageLoadFailed}"
-                                                 VerticalOptions="Center"
-                                                 HorizontalOptions="Center"
-                                                 Spacing="6">
-                                <Label Text="&#x1F5BC;"
-                                       FontSize="36"
-                                       HorizontalOptions="Center" />
-                                <Label Text="Image unavailable"
-                                       FontSize="12"
-                                       TextColor="{StaticResource TextSecondary}"
-                                       HorizontalOptions="Center" />
-                            </VerticalStackLayout>
-                        </Grid>
+                    <!-- Hero: card art -->
+                    <VerticalStackLayout BackgroundColor="{StaticResource Surface}"
+                                         Padding="16,20,16,14"
+                                         Spacing="10">
+                        <Border x:Name="CardArtChrome"
+                                StrokeShape="RoundRectangle 14"
+                                StrokeThickness="0"
+                                HeightRequest="380"
+                                HorizontalOptions="Center"
+                                WidthRequest="272">
+                            <Border.Shadow>
+                                <Shadow Brush="Black" Offset="0,6" Radius="16" Opacity="0.55" />
+                            </Border.Shadow>
+                            <Border x:Name="CardFlipHost"
+                                    BackgroundColor="Transparent"
+                                    StrokeThickness="0"
+                                    AnchorX="0.5"
+                                    AnchorY="0.5"
+                                    HorizontalOptions="Fill"
+                                    VerticalOptions="Fill">
+                                <Grid>
+                                    <skia:SKCanvasView x:Name="CardImageView"
+                                                       PaintSurface="OnCardImagePaint"
+                                                       EnableTouchEvents="True"
+                                                       Touch="CardImageView_Touch"
+                                                       HeightRequest="380"
+                                                       WidthRequest="272" />
+                                    <ActivityIndicator IsRunning="{Binding IsImageLoading}"
+                                                       IsVisible="{Binding IsImageLoading}"
+                                                       VerticalOptions="Center"
+                                                       HorizontalOptions="Center"
+                                                       Color="{StaticResource Primary}" />
+                                    <VerticalStackLayout IsVisible="{Binding CardImageLoadFailed}"
+                                                         VerticalOptions="Center"
+                                                         HorizontalOptions="Center"
+                                                         Spacing="6">
+                                        <Label Text="&#x1F5BC;"
+                                               FontSize="36"
+                                               HorizontalOptions="Center" />
+                                        <Label Text="Image unavailable"
+                                               FontSize="12"
+                                               TextColor="{StaticResource TextSecondary}"
+                                               HorizontalOptions="Center" />
+                                    </VerticalStackLayout>
+                                </Grid>
+                            </Border>
                         </Border>
-                    </Border>
 
-                <Label Text="{Binding CardPosition}"
-                       IsVisible="{Binding ShowGalleryNavigation}"
-                       HorizontalOptions="Center"
-                       FontSize="11"
-                       TextColor="{StaticResource TextSecondary}" />
-
-                <Label Text="{Binding DeckSynergyHintLine}"
-                       IsVisible="{Binding ShowDeckSynergyHint}"
-                       HorizontalOptions="Center"
-                       FontSize="11"
-                       TextColor="{StaticResource Accent}"
-                       LineBreakMode="WordWrap"
-                       Margin="8,0" />
-
-                <Label x:Name="SwipeHintLabel"
-                       Text="Swipe left or right to browse cards"
-                       HorizontalOptions="Center"
-                       FontSize="11"
-                       Opacity="0"
-                       TextColor="{StaticResource TextSecondary}" />
-
-                <Label x:Name="FlipHint"
-                       Text="Tap art to flip · accent pulse = double-faced"
-                       IsVisible="{Binding HasMultipleFaces}"
-                       HorizontalOptions="Center"
-                       FontSize="11"
-                       TextColor="{StaticResource TextSecondary}" />
-
-                <Border Style="{StaticResource CardStyle}"
-                        IsVisible="{Binding ShowOtherPrintingsSection}">
-                    <VerticalStackLayout Spacing="10">
-                        <Grid ColumnDefinitions="*,Auto">
-                            <Label Text="Other printings"
-                                   FontSize="16"
-                                   FontAttributes="Bold"
-                                   TextColor="{StaticResource TextPrimary}"
-                                   VerticalOptions="Center" />
-                            <Button Grid.Column="1"
-                                    Text="{Binding SeeAllPrintingsLabel}"
-                                    Command="{Binding OpenSeeAllPrintingsCommand}"
-                                    IsVisible="{Binding ShowSeeAllPrintings}"
-                                    Style="{StaticResource TextButton}"
-                                    FontSize="13"
-                                    HeightRequest="32" />
-                        </Grid>
-                        <ActivityIndicator IsRunning="{Binding IsOtherPrintingsLoading}"
-                                           IsVisible="{Binding IsOtherPrintingsLoading}"
-                                           Color="{StaticResource Primary}" />
-                        <ScrollView Orientation="Horizontal"
-                                    HorizontalScrollBarVisibility="Never"
+                        <HorizontalStackLayout HorizontalOptions="Center"
+                                               Spacing="8">
+                            <Border Style="{StaticResource MetaPill}"
+                                    IsVisible="{Binding ShowGalleryNavigation}">
+                                <Label Text="{Binding CardPosition}"
+                                       FontSize="12"
+                                       TextColor="{StaticResource TextSecondary}" />
+                            </Border>
+                            <Border Style="{StaticResource MetaPill}"
+                                    Stroke="{StaticResource Primary}"
+                                    StrokeThickness="1"
                                     IsVisible="{Binding HasOtherPrintings}">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding OpenSeeAllPrintingsCommand}" />
+                                </Border.GestureRecognizers>
+                                <Label Text="{Binding OtherPrintingsTotalCount, StringFormat='{0} other printings'}"
+                                       FontSize="12"
+                                       FontAttributes="Bold"
+                                       TextColor="{StaticResource Primary}" />
+                            </Border>
+                            <Border Style="{StaticResource MetaPill}"
+                                    IsVisible="{Binding HasMultipleFaces}">
+                                <Label Text="Tap card to flip"
+                                       FontSize="12"
+                                       TextColor="{StaticResource Accent}" />
+                            </Border>
+                        </HorizontalStackLayout>
+
+                        <Label x:Name="SwipeHintLabel"
+                               Text="Swipe left or right to browse cards"
+                               HorizontalOptions="Center"
+                               FontSize="11"
+                               Opacity="0"
+                               TextColor="{StaticResource TextSecondary}" />
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Padding="16,16,16,0"
+                                         Spacing="20">
+
+                        <!-- Title block -->
+                        <VerticalStackLayout Spacing="8">
+                            <Grid ColumnDefinitions="*,Auto"
+                                  ColumnSpacing="12">
+                                <Label Text="{Binding CurrentFace.Name}"
+                                       FontSize="22"
+                                       FontAttributes="Bold"
+                                       TextColor="{StaticResource TextPrimary}"
+                                       LineBreakMode="WordWrap"
+                                       VerticalOptions="Center" />
+                                <controls:ManaCostView Grid.Column="1"
+                                                       ManaText="{Binding CurrentFace.ManaCost}"
+                                                       VerticalOptions="Center" />
+                            </Grid>
+
+                            <Label Text="{Binding CurrentFace.CardType}"
+                                   FontSize="15"
+                                   TextColor="{StaticResource TextSecondary}"
+                                   LineBreakMode="WordWrap" />
+
+                            <Grid ColumnDefinitions="Auto,*,Auto"
+                                  ColumnSpacing="8">
+                                <skia:SKCanvasView x:Name="SetSymbolView"
+                                                   HeightRequest="22"
+                                                   WidthRequest="22"
+                                                   VerticalOptions="Center"
+                                                   PaintSurface="OnSetSymbolPaint"
+                                                   IsVisible="{Binding IsSetSymbolVisible}" />
+                                <Label Grid.Column="1"
+                                       Text="{Binding SetInfoText}"
+                                       FontSize="13"
+                                       VerticalOptions="Center"
+                                       LineBreakMode="WordWrap"
+                                       TextColor="{StaticResource TextSecondary}" />
+                                <Label Grid.Column="2"
+                                       Text="{Binding CurrentFace.Rarity}"
+                                       TextColor="{Binding RarityColor}"
+                                       FontSize="13"
+                                       FontAttributes="Bold"
+                                       VerticalOptions="Center" />
+                            </Grid>
+
                             <HorizontalStackLayout Spacing="8"
-                                                   BindableLayout.ItemsSource="{Binding OtherPrintings}">
-                                <BindableLayout.ItemTemplate>
-                                    <DataTemplate x:DataType="models:OtherPrintingSummary">
-                                        <Border Padding="10,8"
-                                                Stroke="{StaticResource FilterHairline}"
-                                                StrokeThickness="1"
-                                                StrokeShape="RoundRectangle 8"
-                                                BackgroundColor="{StaticResource Surface}">
-                                            <Border.GestureRecognizers>
-                                                <TapGestureRecognizer Command="{Binding Source={RelativeSource AncestorType={x:Type viewmodels:CardDetailViewModel}}, Path=OpenOtherPrintingCommand}"
-                                                                      CommandParameter="{Binding .}" />
-                                            </Border.GestureRecognizers>
-                                            <VerticalStackLayout Spacing="2">
-                                                <Label Text="{Binding OwnershipBadge}"
-                                                       FontSize="10"
+                                                   Margin="0,4,0,0">
+                                <Border Style="{StaticResource MetaPill}"
+                                        IsVisible="{Binding IsPriceVisible}">
+                                    <Label Text="{Binding PriceDisplay}"
+                                           FontSize="14"
+                                           FontAttributes="Bold"
+                                           TextColor="{StaticResource Accent}" />
+                                </Border>
+                                <Border Style="{StaticResource MetaPill}"
+                                        IsVisible="{Binding IsPtVisible}">
+                                    <Label Text="{Binding PtText}"
+                                           FontSize="14"
+                                           FontAttributes="Bold"
+                                           TextColor="{StaticResource TextPrimary}" />
+                                </Border>
+                                <Border Style="{StaticResource MetaPill}"
+                                        IsVisible="{Binding IsInCollection}">
+                                    <Label Text="In collection"
+                                           FontSize="14"
+                                           TextColor="{StaticResource LegalGreen}" />
+                                </Border>
+                            </HorizontalStackLayout>
+
+                            <Label Text="{Binding DeckSynergyHintLine}"
+                                   IsVisible="{Binding ShowDeckSynergyHint}"
+                                   FontSize="13"
+                                   TextColor="{StaticResource Accent}"
+                                   LineBreakMode="WordWrap" />
+                        </VerticalStackLayout>
+
+                        <!-- Other printings -->
+                        <VerticalStackLayout Spacing="10"
+                                             IsVisible="{Binding ShowOtherPrintingsSection}">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <Label Style="{StaticResource SectionTitle}"
+                                       Text="{Binding OtherPrintingsTotalCount, StringFormat='Other printings ({0})'}" />
+                                <Button Grid.Column="1"
+                                        Text="See all"
+                                        Command="{Binding OpenSeeAllPrintingsCommand}"
+                                        IsVisible="{Binding HasOtherPrintings}"
+                                        Style="{StaticResource TextButton}"
+                                        FontAttributes="Bold"
+                                        HeightRequest="36" />
+                            </Grid>
+                            <ActivityIndicator IsRunning="{Binding IsOtherPrintingsLoading}"
+                                               IsVisible="{Binding IsOtherPrintingsLoading}"
+                                               HorizontalOptions="Start"
+                                               Color="{StaticResource Primary}" />
+                            <ScrollView Orientation="Horizontal"
+                                        HorizontalScrollBarVisibility="Never"
+                                        Margin="-16,0"
+                                        IsVisible="{Binding HasOtherPrintings}">
+                                <HorizontalStackLayout Spacing="12"
+                                                       Padding="16,0"
+                                                       BindableLayout.ItemsSource="{Binding OtherPrintings}">
+                                    <BindableLayout.ItemTemplate>
+                                        <DataTemplate x:DataType="models:OtherPrintingSummary">
+                                            <VerticalStackLayout WidthRequest="100"
+                                                                 Spacing="4">
+                                                <VerticalStackLayout.GestureRecognizers>
+                                                    <TapGestureRecognizer Command="{Binding Source={RelativeSource AncestorType={x:Type viewmodels:CardDetailViewModel}}, Path=OpenOtherPrintingCommand}"
+                                                                          CommandParameter="{Binding .}" />
+                                                </VerticalStackLayout.GestureRecognizers>
+                                                <Grid>
+                                                    <Border StrokeShape="RoundRectangle 6"
+                                                            StrokeThickness="0"
+                                                            BackgroundColor="{StaticResource CardBackground}"
+                                                            WidthRequest="100"
+                                                            HeightRequest="140">
+                                                        <controls:CachedCardImage CardUuid="{Binding ImageId}"
+                                                                                  ImageSize="small"
+                                                                                  ImageAspect="AspectFill"
+                                                                                  InputTransparent="True" />
+                                                    </Border>
+                                                    <Border IsVisible="{Binding ShowOwnershipBadge}"
+                                                            BackgroundColor="{StaticResource Primary}"
+                                                            StrokeThickness="0"
+                                                            StrokeShape="RoundRectangle 8"
+                                                            Padding="6,2"
+                                                            Margin="4"
+                                                            HorizontalOptions="Start"
+                                                            VerticalOptions="Start">
+                                                        <Label Text="{Binding OwnershipBadge}"
+                                                               FontSize="10"
+                                                               FontAttributes="Bold"
+                                                               TextColor="{StaticResource OnPrimary}" />
+                                                    </Border>
+                                                </Grid>
+                                                <Label FontSize="12"
                                                        FontAttributes="Bold"
-                                                       TextColor="{StaticResource Accent}"
-                                                       IsVisible="{Binding ShowOwnershipBadge}" />
+                                                       TextColor="{StaticResource TextPrimary}"
+                                                       LineBreakMode="TailTruncation">
+                                                    <Label.FormattedText>
+                                                        <FormattedString>
+                                                            <Span Text="{Binding SetCodeUpper}" />
+                                                            <Span Text="  " />
+                                                            <Span Text="{Binding ReleaseYear}"
+                                                                  FontAttributes="None"
+                                                                  TextColor="{StaticResource TextSecondary}" />
+                                                        </FormattedString>
+                                                    </Label.FormattedText>
+                                                </Label>
                                                 <Label Text="{Binding TitleText}"
-                                                       FontSize="13"
-                                                       FontAttributes="Bold"
-                                                       LineBreakMode="TailTruncation"
-                                                       MaximumWidthRequest="180"
-                                                       TextColor="{StaticResource TextPrimary}" />
-                                                <Label Text="{Binding DetailText}"
                                                        FontSize="11"
+                                                       MaxLines="2"
                                                        LineBreakMode="TailTruncation"
-                                                       MaximumWidthRequest="180"
                                                        TextColor="{StaticResource TextSecondary}" />
                                             </VerticalStackLayout>
+                                        </DataTemplate>
+                                    </BindableLayout.ItemTemplate>
+                                </HorizontalStackLayout>
+                            </ScrollView>
+                        </VerticalStackLayout>
+
+                        <!-- Rules text, flavor, artist -->
+                        <VerticalStackLayout Spacing="12">
+                            <Border Style="{StaticResource CardStyle}"
+                                    Padding="16"
+                                    IsVisible="{Binding IsTextVisible}">
+                                <controls:CardTextView CardText="{Binding CombinedText}"
+                                                       HorizontalOptions="Fill"
+                                                       TextColor="{StaticResource TextPrimary}" />
+                            </Border>
+
+                            <Grid ColumnDefinitions="3,*"
+                                  ColumnSpacing="12"
+                                  IsVisible="{Binding IsFlavorVisible}">
+                                <BoxView Color="{StaticResource FilterHairline}"
+                                         CornerRadius="2" />
+                                <Label Grid.Column="1"
+                                       Text="{Binding CurrentFace.FlavorText}"
+                                       FontAttributes="Italic"
+                                       FontSize="14"
+                                       TextColor="{StaticResource TextSecondary}"
+                                       LineBreakMode="WordWrap" />
+                            </Grid>
+
+                            <Label Text="{Binding CurrentFace.Artist, StringFormat='Illustrated by {0}'}"
+                                   FontSize="12"
+                                   TextColor="{StaticResource TextSecondary}"
+                                   IsVisible="{Binding IsArtistVisible}" />
+                        </VerticalStackLayout>
+
+                        <!-- Legality -->
+                        <VerticalStackLayout Spacing="10">
+                            <Label Style="{StaticResource SectionTitle}"
+                                   Text="Legality" />
+                            <Border Style="{StaticResource CardStyle}"
+                                    Padding="12,8">
+                                <FlexLayout Wrap="Wrap"
+                                            Direction="Row"
+                                            BindableLayout.ItemsSource="{Binding Legalities}">
+                                    <BindableLayout.ItemTemplate>
+                                        <DataTemplate x:DataType="viewmodels:LegalityItem">
+                                            <Grid FlexLayout.Basis="50%"
+                                                  RowDefinitions="Auto,Auto"
+                                                  ColumnDefinitions="Auto,*"
+                                                  ColumnSpacing="8"
+                                                  Padding="0,6,8,6">
+                                                <BoxView WidthRequest="8"
+                                                         HeightRequest="8"
+                                                         CornerRadius="4"
+                                                         VerticalOptions="Center"
+                                                         Color="{Binding Status, Converter={StaticResource LegalityToColor}}" />
+                                                <Label Grid.Column="1"
+                                                       Text="{Binding Format}"
+                                                       FontSize="14"
+                                                       LineBreakMode="WordWrap"
+                                                       VerticalOptions="Center"
+                                                       TextColor="{StaticResource TextPrimary}" />
+                                                <Label Grid.Row="1"
+                                                       Grid.Column="1"
+                                                       Text="{Binding StatusText}"
+                                                       FontSize="11"
+                                                       TextColor="{Binding Status, Converter={StaticResource LegalityToColor}}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </BindableLayout.ItemTemplate>
+                                </FlexLayout>
+                            </Border>
+                        </VerticalStackLayout>
+
+                        <!-- Buy -->
+                        <VerticalStackLayout Spacing="10"
+                                             IsVisible="{Binding HasPurchaseLinks}">
+                            <Label Style="{StaticResource SectionTitle}"
+                                   Text="Buy online" />
+                            <ScrollView Orientation="Horizontal"
+                                        HorizontalScrollBarVisibility="Never"
+                                        Margin="-16,0">
+                            <HorizontalStackLayout Spacing="8"
+                                                   Padding="16,0"
+                                                   BindableLayout.ItemsSource="{Binding PurchaseLinks}">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="viewmodels:PurchaseLink">
+                                        <Border Stroke="{StaticResource FilterHairline}"
+                                                StrokeThickness="1"
+                                                StrokeShape="RoundRectangle 18"
+                                                BackgroundColor="{StaticResource CardBackground}"
+                                                Padding="16,10">
+                                            <Border.GestureRecognizers>
+                                                <TapGestureRecognizer Command="{Binding OpenLinkCommand, Source={RelativeSource AncestorType={x:Type viewmodels:CardDetailViewModel}}}"
+                                                                      CommandParameter="{Binding Url}" />
+                                            </Border.GestureRecognizers>
+                                            <Label Text="{Binding Label}"
+                                                   FontSize="14"
+                                                   TextColor="{StaticResource Primary}" />
                                         </Border>
                                     </DataTemplate>
                                 </BindableLayout.ItemTemplate>
                             </HorizontalStackLayout>
-                        </ScrollView>
-                    </VerticalStackLayout>
-                </Border>
-
-                <Border Style="{StaticResource CardStyle}"
-                        Margin="0,8,0,0">
-                    <VerticalStackLayout Spacing="4">
-                        <Grid ColumnDefinitions="*,Auto">
-                            <Label x:Name="CardNameLabel"
-                                   Text="{Binding CurrentFace.Name}"
-                                   FontSize="18"
-                                   FontAttributes="Bold"
-                                   TextColor="{StaticResource TextPrimary}"
-                                   LineBreakMode="WordWrap"
-                                   FontAutoScalingEnabled="True" />
-                            <controls:ManaCostView x:Name="ManaCost"
-                                                   ManaText="{Binding CurrentFace.ManaCost}"
-                                                   Grid.Column="1"
-                                                   VerticalOptions="Center" />
-                        </Grid>
-
-                        <Label x:Name="TypeLineLabel"
-                               Text="{Binding CurrentFace.CardType}"
-                               FontSize="14"
-                               TextColor="{StaticResource TextSecondary}" />
-
-                        <HorizontalStackLayout Spacing="8"
-                                               VerticalOptions="Center">
-                            <skia:SKCanvasView x:Name="SetSymbolView"
-                                               HeightRequest="24"
-                                               WidthRequest="24"
-                                               PaintSurface="OnSetSymbolPaint"
-                                               IsVisible="{Binding IsSetSymbolVisible}" />
-                            <Label x:Name="SetInfoLabel"
-                                   Text="{Binding SetInfoText}"
-                                   VerticalOptions="Center"
-                                   FontSize="12"
-                                   LineBreakMode="WordWrap"
-                                   TextColor="{StaticResource TextSecondary}" />
-                            <Label x:Name="RarityLabel"
-                                   Text="{Binding CurrentFace.Rarity}"
-                                   TextColor="{Binding RarityColor}"
-                                   VerticalOptions="Center"
-                                   FontSize="12"
-                                   FontAttributes="Bold" />
-                        </HorizontalStackLayout>
-
-                        <Label x:Name="PriceLabel"
-                               Text="{Binding PriceDisplay}"
-                               FontSize="14"
-                               FontAttributes="Bold"
-                               TextColor="{StaticResource Accent}"
-                               IsVisible="{Binding IsPriceVisible}" />
-
-                        <Label x:Name="PTLabel"
-                               Text="{Binding PtText}"
-                               FontSize="14"
-                               TextColor="{StaticResource TextPrimary}"
-                               IsVisible="{Binding IsPtVisible}" />
-                    </VerticalStackLayout>
-                </Border>
-
-                <Border x:Name="TextBorder"
-                        Style="{StaticResource CardStyle}"
-                        IsVisible="{Binding IsTextVisible}">
-                    <controls:CardTextView x:Name="CardTextView"
-                                           CardText="{Binding CombinedText}"
-                                           HorizontalOptions="Fill"
-                                           TextColor="{StaticResource TextPrimary}" />
-                </Border>
-
-                <Border Style="{StaticResource CardStyle}"
-                        IsVisible="{Binding HasKeywordHelp}">
-                    <uranium:ExpanderView>
-                        <uranium:ExpanderView.Header>
-                            <Label Text="Keyword reminders"
-                                   FontSize="16"
-                                   FontAttributes="Bold" />
-                        </uranium:ExpanderView.Header>
-                        <VerticalStackLayout Spacing="0">
-                            <VerticalStackLayout Spacing="10"
-                                                 Padding="0,8,0,0"
-                                                 BindableLayout.ItemsSource="{Binding KeywordHelpRows}">
-                                <BindableLayout.ItemTemplate>
-                                    <DataTemplate x:DataType="viewmodels:KeywordHelpRow">
-                                        <VerticalStackLayout Spacing="2">
-                                            <Label Text="{Binding Keyword}"
-                                                   FontSize="14"
-                                                   FontAttributes="Bold"
-                                                   TextColor="{StaticResource TextPrimary}" />
-                                            <Label Text="{Binding Summary}"
-                                                   FontSize="13"
-                                                   TextColor="{StaticResource TextSecondary}"
-                                                   LineBreakMode="WordWrap" />
-                                        </VerticalStackLayout>
-                                    </DataTemplate>
-                                </BindableLayout.ItemTemplate>
-                            </VerticalStackLayout>
-                            <Label Text="Short reminders only. Text in parentheses is an extra literal memory aid; if anything disagrees with the card or the Comprehensive Rules, those win."
-                                   FontSize="11"
-                                   TextColor="{StaticResource TextSecondary}"
-                                   Margin="0,10,0,0"
-                                   LineBreakMode="WordWrap" />
+                            </ScrollView>
                         </VerticalStackLayout>
-                    </uranium:ExpanderView>
-                </Border>
 
-                <Border x:Name="FlavorBorder"
-                        Style="{StaticResource CardStyle}"
-                        IsVisible="{Binding IsFlavorVisible}">
-                    <Label x:Name="FlavorTextLabel"
-                           Text="{Binding CurrentFace.FlavorText}"
-                           FontAttributes="Italic" 
-                           FontSize="13"
-                           TextColor="{StaticResource TextSecondary}"
-                           LineBreakMode="WordWrap" />
-                </Border>
-
-                <Label x:Name="ArtistLabel"
-                       Text="{Binding CurrentFace.Artist, StringFormat='Illustrated by {0}'}"
-                       FontSize="11"
-                       TextColor="{StaticResource TextSecondary}"
-                       IsVisible="{Binding IsArtistVisible}" />
-
-                <Border IsVisible="{Binding HasPurchaseLinks}"
-                        Style="{StaticResource CardStyle}">
-                    <VerticalStackLayout Spacing="8">
-                        <Label Text="Buy Online"
-                               FontSize="16"
-                               FontAttributes="Bold" />
-                        <VerticalStackLayout x:Name="PurchaseLinksStack" Spacing="6" Padding="0,4,0,0" BindableLayout.ItemsSource="{Binding PurchaseLinks}">
-                            <BindableLayout.ItemTemplate>
-                                <DataTemplate x:DataType="viewmodels:PurchaseLink">
-                                    <Label TextType="Html"
-                                           Text="{Binding Label}"
-                                           FontSize="14"
-                                           TextColor="#6CB4E4"
-                                           TextDecorations="Underline">
-                                        <Label.GestureRecognizers>
-                                            <TapGestureRecognizer Command="{Binding OpenLinkCommand, Source={RelativeSource AncestorType={x:Type viewmodels:CardDetailViewModel}}}" CommandParameter="{Binding Url}" />
-                                        </Label.GestureRecognizers>
-                                    </Label>
-                                </DataTemplate>
-                            </BindableLayout.ItemTemplate>
-                        </VerticalStackLayout>
-                    </VerticalStackLayout>
-                </Border>
-
-                <Border Style="{StaticResource CardStyle}">
-                    <uranium:ExpanderView>
-                        <uranium:ExpanderView.Header>
-                            <Label Text="Format Legality"
-                                   FontSize="16"
-                                   FontAttributes="Bold" />
-                        </uranium:ExpanderView.Header>
-                        <VerticalStackLayout x:Name="LegalitiesStack" Spacing="2" Padding="0,8,0,0" BindableLayout.ItemsSource="{Binding Legalities}">
-                            <BindableLayout.ItemTemplate>
-                                <DataTemplate x:DataType="viewmodels:LegalityItem">
-                                    <Grid ColumnDefinitions="*,Auto" Padding="0,2">
-                                        <Label Text="{Binding Format}" FontSize="13" TextColor="#A0A0A0" />
-                                        <Label Text="{Binding StatusText}"
-                                               FontSize="13"
-                                               FontAttributes="Bold"
-                                               HorizontalTextAlignment="End"
-                                               Grid.Column="1"
-                                               TextColor="{Binding Status, Converter={StaticResource LegalityToColor}}" />
-                                    </Grid>
-                                </DataTemplate>
-                            </BindableLayout.ItemTemplate>
-                        </VerticalStackLayout>
-                    </uranium:ExpanderView>
-                </Border>
-
-                <Border Style="{StaticResource CardStyle}"
-                        IsVisible="{Binding HasRulings}">
-                    <uranium:ExpanderView>
-                        <uranium:ExpanderView.Header>
-                            <Label Text="Rulings"
-                                   FontSize="16"
-                                   FontAttributes="Bold" />
-                        </uranium:ExpanderView.Header>
-                        <VerticalStackLayout x:Name="RulingsStack" Spacing="8" Padding="0,8,0,0" BindableLayout.ItemsSource="{Binding Card.Rulings}">
-                            <BindableLayout.ItemTemplate>
-                                <DataTemplate x:DataType="core:CardRuling">
-                                    <VerticalStackLayout Spacing="2">
-                                        <Label Text="{Binding Date, StringFormat='{0:d}'}" FontSize="11" TextColor="#888888" />
-                                        <controls:CardTextView CardText="{Binding Text}"
-                                                               TextSize="13"
-                                                               TextColor="#E0E0E0"
-                                                               SymbolSize="14"
-                                                               BackgroundColor="Transparent"
-                                                               HorizontalOptions="Fill" />
+                        <!-- Reference (collapsed) -->
+                        <VerticalStackLayout Spacing="8">
+                            <Border Style="{StaticResource CardStyle}"
+                                    IsVisible="{Binding HasRulings}">
+                                <uranium:ExpanderView>
+                                    <uranium:ExpanderView.Header>
+                                        <Label Style="{StaticResource SectionTitle}"
+                                               Text="Rulings" />
+                                    </uranium:ExpanderView.Header>
+                                    <VerticalStackLayout Spacing="12"
+                                                         Padding="0,10,0,0"
+                                                         BindableLayout.ItemsSource="{Binding Card.Rulings}">
+                                        <BindableLayout.ItemTemplate>
+                                            <DataTemplate x:DataType="core:CardRuling">
+                                                <VerticalStackLayout Spacing="2">
+                                                    <Label Text="{Binding Date, StringFormat='{0:d}'}"
+                                                           FontSize="11"
+                                                           TextColor="{StaticResource TextSecondary}" />
+                                                    <controls:CardTextView CardText="{Binding Text}"
+                                                                           TextSize="13"
+                                                                           TextColor="{StaticResource TextPrimary}"
+                                                                           SymbolSize="14"
+                                                                           BackgroundColor="Transparent"
+                                                                           HorizontalOptions="Fill" />
+                                                </VerticalStackLayout>
+                                            </DataTemplate>
+                                        </BindableLayout.ItemTemplate>
                                     </VerticalStackLayout>
-                                </DataTemplate>
-                            </BindableLayout.ItemTemplate>
-                        </VerticalStackLayout>
-                    </uranium:ExpanderView>
-                </Border>
+                                </uranium:ExpanderView>
+                            </Border>
 
+                            <Border Style="{StaticResource CardStyle}"
+                                    IsVisible="{Binding HasKeywordHelp}">
+                                <uranium:ExpanderView>
+                                    <uranium:ExpanderView.Header>
+                                        <Label Style="{StaticResource SectionTitle}"
+                                               Text="Keyword reminders" />
+                                    </uranium:ExpanderView.Header>
+                                    <VerticalStackLayout Spacing="0">
+                                        <VerticalStackLayout Spacing="10"
+                                                             Padding="0,10,0,0"
+                                                             BindableLayout.ItemsSource="{Binding KeywordHelpRows}">
+                                            <BindableLayout.ItemTemplate>
+                                                <DataTemplate x:DataType="viewmodels:KeywordHelpRow">
+                                                    <VerticalStackLayout Spacing="2">
+                                                        <Label Text="{Binding Keyword}"
+                                                               FontSize="14"
+                                                               FontAttributes="Bold"
+                                                               TextColor="{StaticResource TextPrimary}" />
+                                                        <Label Text="{Binding Summary}"
+                                                               FontSize="13"
+                                                               TextColor="{StaticResource TextSecondary}"
+                                                               LineBreakMode="WordWrap" />
+                                                    </VerticalStackLayout>
+                                                </DataTemplate>
+                                            </BindableLayout.ItemTemplate>
+                                        </VerticalStackLayout>
+                                        <Label Text="Short reminders only. If anything disagrees with the card or the Comprehensive Rules, those win."
+                                               FontSize="11"
+                                               TextColor="{StaticResource TextSecondary}"
+                                               Margin="0,10,0,0"
+                                               LineBreakMode="WordWrap" />
+                                    </VerticalStackLayout>
+                                </uranium:ExpanderView>
+                            </Border>
+                        </VerticalStackLayout>
+
+                    </VerticalStackLayout>
                 </VerticalStackLayout>
             </controls:SwipeGestureContainer>
         </ScrollView>
@@ -377,9 +477,10 @@
                IsVisible="{Binding HasStatusMessage}"
                HorizontalTextAlignment="Center" />
 
+        <!-- Action bar -->
         <Grid Grid.Row="2"
               BackgroundColor="{StaticResource Surface}"
-              Padding="12,8"
+              Padding="16,10,16,12"
               ColumnDefinitions="*,Auto,Auto,Auto"
               ColumnSpacing="8">
             <Grid.GestureRecognizers>
@@ -387,42 +488,50 @@
                 <SwipeGestureRecognizer Direction="Right" Swiped="OnSwipedRight" />
             </Grid.GestureRecognizers>
 
-            <Button Text="Add to Collection"
+            <Button Text="Add to collection"
                     Clicked="OnAddClicked"
-                    HeightRequest="40"
-                    FontSize="13"
-                    Padding="16,0"
-                    StyleClass="FilledButton" />
+                    HeightRequest="48"
+                    FontSize="15"
+                    FontAttributes="Bold"
+                    CornerRadius="24"
+                    BackgroundColor="{StaticResource Primary}"
+                    TextColor="{StaticResource OnPrimary}" />
 
             <Button Grid.Column="1"
-                    Text="+ Deck"
+                    Text="Deck"
                     Clicked="OnAddToDeckClicked"
-                    BackgroundColor="{StaticResource CardBackground}"
-                    TextColor="{StaticResource Accent}"
-                    HeightRequest="40"
-                    FontSize="13"
-                    Padding="12,0" />
+                    BackgroundColor="Transparent"
+                    BorderColor="{StaticResource Primary}"
+                    BorderWidth="1"
+                    CornerRadius="24"
+                    TextColor="{StaticResource Primary}"
+                    HeightRequest="48"
+                    FontSize="15"
+                    Padding="18,0" />
 
             <Button Grid.Column="2"
-                    x:Name="RemoveBtn"
                     Text="Remove"
                     Clicked="OnRemoveClicked"
-                    BackgroundColor="{StaticResource ErrorColor}"
-                    HeightRequest="40"
-                    FontSize="13"
-                    Padding="12,0"
+                    BackgroundColor="Transparent"
+                    BorderColor="{StaticResource ErrorColor}"
+                    BorderWidth="1"
+                    CornerRadius="24"
+                    TextColor="{StaticResource ErrorColor}"
+                    HeightRequest="48"
+                    FontSize="15"
+                    Padding="14,0"
                     IsVisible="{Binding IsInCollection}" />
 
             <Button Grid.Column="3"
-                    x:Name="FlipBtn"
                     Text="Flip"
                     Clicked="OnFlipClicked"
                     BackgroundColor="{StaticResource CardBackground}"
-                    HeightRequest="40"
-                    FontSize="13"
-                    Padding="12,0"
-                    IsVisible="{Binding HasMultipleFaces}"
-                    StyleClass="ElevatedButton" />
+                    TextColor="{StaticResource TextPrimary}"
+                    CornerRadius="24"
+                    HeightRequest="48"
+                    FontSize="15"
+                    Padding="14,0"
+                    IsVisible="{Binding HasMultipleFaces}" />
         </Grid>
 
     </Grid>

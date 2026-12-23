@@ -20,8 +20,15 @@
         </Image>
         <Label Text="{Binding Message, Source={x:Reference Root}}"
                FontSize="{StaticResource FontSizeBodyLargeIdiom}"
-               TextColor="{StaticResource TextSecondary}"
+               FontAttributes="Bold"
+               TextColor="{StaticResource TextPrimary}"
                HorizontalOptions="Center"
                HorizontalTextAlignment="Center" />
+        <Label Text="{Binding SecondaryMessage, Source={x:Reference Root}}"
+               FontSize="{StaticResource FontSizeBody}"
+               TextColor="{StaticResource TextSecondary}"
+               HorizontalOptions="Center"
+               HorizontalTextAlignment="Center"
+               IsVisible="{Binding HasSecondaryMessage, Source={x:Reference Root}}" />
     </VerticalStackLayout>
 </ContentView>

@@ -10,6 +10,7 @@
              x:Class="AetherVault.Pages.DeckDetailPage"
              Title="{Binding Deck.Name}"
              BackgroundColor="{StaticResource Background}"
+             Shell.TabBarIsVisible="False"
              x:DataType="vm:DeckDetailViewModel">
 
     <ContentPage.ToolbarItems>

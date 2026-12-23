@@ -118,6 +118,10 @@ public partial class CollectionPage : ContentPage
         _viewModel.OnScrollChanged((float)e.ScrollY);
     }
 
+    private void OnCopiesChipTapped(object? sender, TappedEventArgs e) => CopiesPicker.Focus();
+
+    private void OnSortChipTapped(object? sender, TappedEventArgs e) => SortPicker.Focus();
+
     private void OnCardClicked(string uuid) =>
         SafeAsync.Run(() => OnCardClickedAsync(uuid), "Collection.OnCardClicked");
 

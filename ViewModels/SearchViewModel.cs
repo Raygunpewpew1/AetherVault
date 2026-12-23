@@ -65,10 +65,16 @@ public partial class SearchViewModel : BaseViewModel, ISearchFilterTarget
     public string CardsEmptyMessage =>
         HasExecutedSearch ? "No cards found" : "Search for a card by name";
 
+    public string CardsEmptySecondaryMessage =>
+        HasExecutedSearch
+            ? "Try a shorter name, or clear filters and search again."
+            : "Type a name above, or tap Filters to narrow by color, type, and format.";
+
     /// <summary>True after at least one card search has completed (including zero hits).</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowCardGridEmptyState))]
     [NotifyPropertyChangedFor(nameof(CardsEmptyMessage))]
+    [NotifyPropertyChangedFor(nameof(CardsEmptySecondaryMessage))]
     public partial bool HasExecutedSearch { get; set; }
 
     /// <summary>Status row collapses when false (no leftover height).</summary>
@@ -273,6 +279,7 @@ public partial class SearchViewModel : BaseViewModel, ISearchFilterTarget
         OnPropertyChanged(nameof(ShowCardGridResults));
         OnPropertyChanged(nameof(ShowStatusLine));
         OnPropertyChanged(nameof(CardsEmptyMessage));
+        OnPropertyChanged(nameof(CardsEmptySecondaryMessage));
     }
 
     protected override void OnViewModeUpdated(ViewMode value)
@@ -324,6 +331,7 @@ public partial class SearchViewModel : BaseViewModel, ISearchFilterTarget
         SearchCompleted?.Invoke();
         OnPropertyChanged(nameof(ShowStatusLine));
         OnPropertyChanged(nameof(CardsEmptyMessage));
+        OnPropertyChanged(nameof(CardsEmptySecondaryMessage));
     }
 
     /// <summary>Opens the full-screen filters page.</summary>

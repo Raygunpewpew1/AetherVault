@@ -824,6 +824,7 @@ public static class SqlQueries
     public const string SelectOtherPrintingsByOracleId = """
         SELECT
             c.uuid AS Uuid,
+            ci.scryfallId AS ScryfallId,
             c.setCode AS SetCode,
             s.name AS SetName,
             c.number AS Number,

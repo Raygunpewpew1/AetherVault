@@ -50,10 +50,10 @@
         <OnIdiom.Desktop>48</OnIdiom.Desktop>
     </OnIdiom>
 
-    <!-- Corner radii: Small / Large / Full (chips, FABs). -->
-    <x:Double x:Key="CornerRadiusSmall">8</x:Double>
-    <x:Double x:Key="CornerRadiusLarge">16</x:Double>
-    <x:Double x:Key="CornerRadiusFull">999</x:Double>
+    <!-- Corner radii: Small / Large / Full (chips, FABs). Int32 so Button/ImageButton CornerRadius can bind. -->
+    <x:Int32 x:Key="CornerRadiusSmall">8</x:Int32>
+    <x:Int32 x:Key="CornerRadiusLarge">16</x:Int32>
+    <x:Int32 x:Key="CornerRadiusFull">999</x:Int32>
 
     <!-- Control metrics (prefer these over literals in Controls/). -->
     <x:Double x:Key="TouchTargetSize">48</x:Double>
