@@ -36,6 +36,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Lookup, search, models, and price-query types come from the library. -->
     <ProjectReference Include="..\AetherVault.Mtg\AetherVault.Mtg.csproj" />
   </ItemGroup>
 

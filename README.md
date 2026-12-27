@@ -76,7 +76,7 @@ You'll need:
 
 ```bash
 dotnet workload install maui-android
-dotnet restore AetherVault.sln
+dotnet restore AetherVault.slnx
 dotnet build AetherVault.csproj -f net10.0-android -m
 ```
 
@@ -98,6 +98,14 @@ dotnet test AetherVault.Tests/AetherVault.Tests.csproj
 
 ---
 
+## Using the lookup library
+
+Card search and price lookups also live in the `AetherVault.Mtg` .NET library, so a console app or another tool can open the same SQLite files without the Android UI. You supply the unzipped database files; the library does not download them.
+
+A short walkthrough (open the catalog, look up a card by UUID, search, read prices) is in [`docs/MtgCatalogUsage.md`](docs/MtgCatalogUsage.md).
+
+---
+
 ## How it works under the hood
 
 On first launch the app downloads the MTG database from GitHub Releases (~50MB zip). After that everything is local.
@@ -115,12 +123,14 @@ The database is rebuilt weekly via GitHub Actions whenever MTGJSON publishes upd
 ## Repo layout
 
 ```
-Data/        repositories, SQL queries, database manager
-Services/    image cache, card manager, deck builder
-ViewModels/  MVVM view models
-Pages/       MAUI XAML pages
-Controls/    custom controls and card grid renderer
-Core/        shared models, enums, utilities
+AetherVault.Mtg/  card lookup, search, SQL, and price queries
+Data/             collection and deck storage for the Android app
+Services/         image cache, card manager, deck builder
+ViewModels/       MVVM view models
+Pages/            MAUI XAML pages
+Controls/         custom controls and card grid renderer
+Core/             Android UI helpers
+docs/             schema notes and library usage
 ```
 
 ---

@@ -10,8 +10,10 @@ Guidance for AI assistants (Cursor, Claude Code, Jules, Copilot, etc.) working i
 
 **AetherVault** is a .NET MAUI Android application for browsing, searching, and managing Magic: The Gathering card collections. It queries a local SQLite copy of the [MTGJSON](https://mtgjson.com/) database, renders card images from the Scryfall CDN, and persists user collections in a separate SQLite database.
 
-- **Target platform**: Android
-- **Target framework**: `net10.0-android`
+Card lookup, search, models, SQL, and price-by-UUID queries live in the **`AetherVault.Mtg`** `net10.0` class library. The MAUI app consumes that library. Other .NET tools can use the same library; see [`docs/MtgCatalogUsage.md`](docs/MtgCatalogUsage.md).
+
+- **Target platform**: Android (MAUI app); library is `net10.0`
+- **Target framework**: `net10.0-android` (app), `net10.0` (`AetherVault.Mtg`)
 - **Application ID**: `com.aethervault.mobile`
 - **Architecture**: MVVM, repository pattern, DI
 
@@ -28,24 +30,32 @@ AetherVault/
 ├── MauiProgram.cs                   # DI — services, repos, VMs, pages
 ├── GlobalUsings.cs
 │
-├── Models/                          # Card, collection, deck entities
-├── Data/                            # DatabaseManager, repos, MTGSearchHelper, SQLQueries, CardMapper
-├── Services/                        # AppDataManager, CardManager, image cache/download, pricing, SVG caches,
+├── AetherVault.Mtg/                 # net10.0 lookup library (cards, search, SQL, prices)
+│   ├── MtgCatalog.cs                # Public open/dispose facade
+│   ├── Data/                        # DatabaseManager, CardRepository, MTGSearchHelper, SQLQueries, CardMapper
+│   ├── Models/                      # Card and token entities
+│   ├── Core/                        # Enums, SearchOptions, Scryfall helpers, mana helpers
+│   └── Services/                    # CardPriceDatabase, OracleReprintCollapse
+├── Models/                          # Collection and deck entities (app-only)
+├── Data/                            # CollectionRepository, DeckRepository
+├── Services/                        # CardManager, image cache/download, pricing UI, SVG caches,
 │   └── DeckBuilder/                 # DeckBuilderService, DeckValidator
 ├── ViewModels/
 ├── Pages/                           # Search, CardDetail, SearchFiltersSheet, Collection, Stats, Loading,
 │                                    #   CollectionAdd, decks, settings, etc.
 ├── Controls/                        # CardGrid + Skia renderer, mana views, SwipeGestureContainer, …
-├── Core/                            # Enums, SearchOptions, layout engine, Scryfall helpers, …
-├── Constants/                       # MTGConstants (partial; release URLs generated at build — AetherVault.Local.props)
-├── docs/                            # e.g. MTGSQLiteCardsSchemaNotes.md
+├── Core/                            # UI helpers: layout engine, palette, collection filters, …
+├── Constants/                       # App-only MtgConstants partial and user messages
+├── docs/                            # Schema notes and MtgCatalogUsage.md
 ├── Assets/SVGSets/                  # Embedded set symbol SVGs
 ├── Platforms/Android/
-├── AetherVault.Tests/               # xUnit; linked source files, not a project reference
+├── AetherVault.Tests/               # xUnit; references AetherVault.Mtg; links remaining MAUI sources
 ├── .github/workflows/               # main.yml (weekly DB), prices-daily.yml (rolling prices)
 ├── TODO.md
-└── AetherVault.sln
+└── AetherVault.slnx
 ```
+
+**Lookup rule:** card/token/search/model/SQL/price-query code lives in **`AetherVault.Mtg`**. Do not copy those sources back into the MAUI project. UI, collection UX, decks, image download/cache, and **`CardManager`** stay in the MAUI app.
 
 ---
 
@@ -59,21 +69,22 @@ Pages bind to ViewModels; use `[ObservableProperty]`, `[RelayCommand]`, `[Notify
 
 ### Repository pattern
 
-- `ICardRepository` / `CardRepository` — read-only MTG master DB.
-- `ICollectionRepository` / `CollectionRepository` — user collection DB.
-- `IDeckRepository` / `DeckRepository` — decks in the collection DB.
-- **`CardManager`** coordinates cross-cutting work.
+- `ICardRepository` / `CardRepository` — read-only MTG master DB (**`AetherVault.Mtg`**).
+- `ITokenRepository` / `TokenRepository` — token lookups (**`AetherVault.Mtg`**).
+- `ICollectionRepository` / `CollectionRepository` — user collection DB (MAUI app).
+- `IDeckRepository` / `DeckRepository` — decks in the collection DB (MAUI app).
+- **`CardManager`** stays in the MAUI app and coordinates cross-cutting work (startup, images, collection events, DB replacement).
 
-Register repos via **interfaces** in `MauiProgram.cs` for testability.
+Register repos via **interfaces** in `MauiProgram.cs` for testability. `MauiProgram` still registers `DatabaseManager`, repositories, and `CardManager`. `DatabaseManager` and the card/token repositories come from the library.
 
 ### Dependency injection (`MauiProgram.cs`)
 
-- **Singleton**: `DatabaseManager`, `CardManager`, image caches, repos, `CardGalleryContext`, etc.
+- **Singleton**: `DatabaseManager` (library), `CardManager` (app), image caches, repos, `CardGalleryContext`, etc.
 - **Transient**: Modal pages and their VMs (e.g. `CardDetailPage`, `LoadingPage`).
 
 ### Fluent SQL
 
-Add search predicates only through **`MTGSearchHelper`** (parameterized). Never interpolate user input into SQL.
+Add search predicates only through **`MTGSearchHelper`** in **`AetherVault.Mtg`** (parameterized). Never interpolate user input into SQL.
 
 ### Custom rendering
 
@@ -90,7 +101,8 @@ Add search predicates only through **`MTGSearchHelper`** (parameterized). Never 
 | MTG master (`MTG_App_DB.zip`) | Read-only | MTGJSON card data |
 | Collection DB | Read-write | Collection + decks |
 
-- **`cards` quirks** (`availability` comma-separated vs JSON, etc.): [`docs/MTGSQLiteCardsSchemaNotes.md`](docs/MTGSQLiteCardsSchemaNotes.md).
+- **`cards` quirks** (`availability` comma-separated vs JSON, etc.): [`docs/MTGSQLiteCardsSchemaNotes.md`](docs/MTGSQLiteCardsSchemaNotes.md). Schema reference for the library: [`AetherVault.Mtg/Data/DATABASE_SCHEMA.md`](AetherVault.Mtg/Data/DATABASE_SCHEMA.md).
+- SDK consumers open the catalog with **`MtgCatalog.OpenAsync`** (`ConnectMtgAsync` under the hood). The MAUI app still uses dual-DB **`DatabaseManager.ConnectAsync`**.
 - **Cross-DB**: `ATTACH` the collection DB on the MTG connection (`AS col`); use `col.my_collection` (and similar) in SQL.
 - **Dapper**: Prefer `ExecuteAsync` / `QueryAsync` on `SqliteConnection` over manual commands.
 - **`ExecuteReaderAsync`**: Returns `DbDataReader`, not `SqliteDataReader` — use `DbDataReader` in signatures/casts (see `CardMapper`).
@@ -120,7 +132,7 @@ App → LoadingPage → LoadingViewModel.OnAppearing()
 
 ---
 
-## Key enums (`Core/Enums.cs`)
+## Key enums (`AetherVault.Mtg/Core/Enums.cs`)
 
 Use enums, not magic strings: `LegalityStatus`, `CardRarity`, `CardLayout`, `DeckFormat`, `MtgColor`, `CommanderArchetype`, etc.
 
@@ -183,8 +195,8 @@ Use enums, not magic strings: `LegalityStatus`, `CardRarity`, `CardLayout`, `Dec
 
 ## Testing
 
-- **xUnit** + Coverlet; **`AetherVault.Tests`** links sources via `<Compile Include="…" Link="…">` (no MAUI project reference).
-- Add tests for pure logic (`MTGSearchHelper`, `GridLayoutEngine`, deck builder, import/export, etc.).
+- **xUnit** + Coverlet; **`AetherVault.Tests`** references **`AetherVault.Mtg`** for lookup/search/price types. It still links MAUI-app sources that tests need (`GridLayoutEngine`, deck builder, import/export, collection helpers, and similar). Do not link lookup sources that now live in the library.
+- Add tests for pure logic (`MTGSearchHelper`, `GridLayoutEngine`, deck builder, import/export, etc.) and library-level catalog tests that open a tiny SQLite fixture.
 - Run: `dotnet test AetherVault.Tests/AetherVault.Tests.csproj` (avoids full solution / Android workload when not needed).
 
 ---
@@ -217,10 +229,11 @@ UraniumUI (MIT) replaced Syncfusion for licensing reasons.
 
 - **C#**: preview language, nullable enabled, implicit usings; XAML **SourceGen** where enabled.
 - **Naming**: `*ViewModel`, `*Page`, `*Service`/`*Manager`, `I*Repository`, SQL in **`SQLQueries`**, app strings in **`MtgConstants`** (where appropriate).
-- **New feature**: Model → `IRepository` + impl → SQL → `CardManager` if needed → VM → Page → register in **`MauiProgram`** / **`AppShell`**.
+- **New lookup/search/price-query work**: put it in **`AetherVault.Mtg`**. Keep namespaces (`AetherVault.Data`, `AetherVault.Models`, and so on).
+- **New app feature**: Model → `IRepository` + impl → SQL → `CardManager` if needed → VM → Page → register in **`MauiProgram`** / **`AppShell`**.
 - **DB**: always **`DatabaseManager`** semaphore; **never** write to the MTG master DB.
+- **`Card`**: map new columns in **`CardMapper`** (library).
 - **Pricing**: `CardPriceManager` / related — confirm wiring for the flow you touch.
-- **`Card`**: map new columns in **`CardMapper`**.
 - **SVG**: **`SvgCacheEngine`** base for **`ManaSvgCache`** / **`SetSvgCache`** — don’t duplicate loading logic.
 - **Downloads**: **`AppDataManager`** owns MTG DB fetch/versioning.
 - **Modal pages**: `TaskCompletionSource` with **`RunContinuationsAsynchronously`**; **`TrySetResult`** in **`OnDisappearing`** (back button).
