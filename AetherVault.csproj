@@ -114,31 +114,4 @@
 		<InternalsVisibleTo Include="AetherVault.Tests" />
 	</ItemGroup>
 
-	<!-- Release DB / prices URLs: defaults follow GitHub Releases layout; override with full URLs or AetherVaultReleasesRoot in AetherVault.Local.props -->
-	<Target Name="GenerateAetherVaultReleaseEndpoints" BeforeTargets="CoreCompile">
-		<PropertyGroup>
-			<_AvDbUrl>$(AetherVaultDatabaseDownloadUrl)</_AvDbUrl>
-			<_AvDbUrl Condition="'$(_AvDbUrl)' == ''">$(AetherVaultReleasesRoot)/latest/download/MTG_App_DB.zip</_AvDbUrl>
-			<_AvPricesZip>$(AetherVaultPricesBundleDownloadUrl)</_AvPricesZip>
-			<_AvPricesZip Condition="'$(_AvPricesZip)' == ''">$(AetherVaultReleasesRoot)/download/aethervault-prices-rolling/AetherVault_Prices.sqlite.zip</_AvPricesZip>
-			<_AvPricesMeta>$(AetherVaultPricesBundleMetaUrl)</_AvPricesMeta>
-			<_AvPricesMeta Condition="'$(_AvPricesMeta)' == ''">$(AetherVaultReleasesRoot)/download/aethervault-prices-rolling/prices_bundle_meta.txt</_AvPricesMeta>
-			<_AvGenFile>$(IntermediateOutputPath)AetherVault.ReleaseEndpoints.g.cs</_AvGenFile>
-		</PropertyGroup>
-		<ItemGroup>
-			<_AvGenLines Include="// &lt;auto-generated /&gt;" />
-			<_AvGenLines Include="namespace AetherVault.Constants%3b" />
-			<_AvGenLines Include="public static partial class MtgConstants" />
-			<_AvGenLines Include="{" />
-			<_AvGenLines Include="    public const string DatabaseDownloadUrl = &quot;$(_AvDbUrl)&quot;%3b" />
-			<_AvGenLines Include="    public const string PricesBundleDownloadUrl = &quot;$(_AvPricesZip)&quot;%3b" />
-			<_AvGenLines Include="    public const string PricesBundleMetaUrl = &quot;$(_AvPricesMeta)&quot;%3b" />
-			<_AvGenLines Include="}" />
-		</ItemGroup>
-		<WriteLinesToFile File="$(_AvGenFile)" Lines="@(_AvGenLines)" Overwrite="true" WriteOnlyWhenDifferent="true" />
-		<ItemGroup>
-			<Compile Include="$(_AvGenFile)" />
-		</ItemGroup>
-	</Target>
-
 </Project>
