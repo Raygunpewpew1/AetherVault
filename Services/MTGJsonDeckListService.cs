@@ -20,7 +20,7 @@ public class MtgJsonDeckListService
 
     public MtgJsonDeckListService()
     {
-        _cachePath = Path.Combine(AppDataManager.GetAppDataPath(), MtgConstants.MtgJsonDeckListCacheFile);
+        _cachePath = Path.Combine(AppDataManager.GetAppDataPath(), MtgAppConstants.MtgJsonDeckListCacheFile);
     }
 
     /// <summary>
@@ -94,7 +94,7 @@ public class MtgJsonDeckListService
         try
         {
             using var client = NetworkHelper.CreateHttpClient(TimeSpan.FromSeconds(60));
-            using var response = await client.GetAsync(MtgConstants.MtgJsonDeckListUrl, HttpCompletionOption.ResponseHeadersRead, ct);
+            using var response = await client.GetAsync(MtgAppConstants.MtgJsonDeckListUrl, HttpCompletionOption.ResponseHeadersRead, ct);
             response.EnsureSuccessStatusCode();
 
             await using var zipStream = await response.Content.ReadAsStreamAsync(ct);
@@ -128,7 +128,7 @@ public class MtgJsonDeckListService
         try
         {
             using var client = NetworkHelper.CreateHttpClient(TimeSpan.FromSeconds(60));
-            var json = await client.GetStringAsync(MtgConstants.MtgJsonDeckListJsonUrl, ct);
+            var json = await client.GetStringAsync(MtgAppConstants.MtgJsonDeckListJsonUrl, ct);
             if (!string.IsNullOrWhiteSpace(json))
                 Logger.LogStuff("DeckList loaded via direct JSON URL.", LogLevel.Info);
             return json;
@@ -275,7 +275,7 @@ public class MtgJsonDeckListService
         if (!name.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
             name += ".json";
 
-        var url = MtgConstants.MtgJsonDeckBaseUrl + name;
+        var url = MtgAppConstants.MtgJsonDeckBaseUrl + name;
         try
         {
             using var client = NetworkHelper.CreateHttpClient(TimeSpan.FromSeconds(30));
