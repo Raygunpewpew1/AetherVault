@@ -9,6 +9,7 @@
     <Deploy Solution="*|x86" />
     <Deploy Solution="Debug|Any CPU" />
   </Project>
+  <Project Path="AetherVault.Mtg/AetherVault.Mtg.csproj" />
   <Project Path="AetherVault.Tests/AetherVault.Tests.csproj">
     <Build Solution="Debug|Any CPU" Project="false" />
   </Project>

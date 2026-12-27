@@ -36,6 +36,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\AetherVault.Mtg\AetherVault.Mtg.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Using Include="Xunit" />
     <Using Include="AetherVault.Services.ImportExport" />
   </ItemGroup>

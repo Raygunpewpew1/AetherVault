@@ -83,6 +83,10 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<ProjectReference Include="AetherVault.Mtg\AetherVault.Mtg.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
 		<MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#0B0D12" />
 		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#0B0D12" BaseSize="512,512" />
 		<MauiImage Include="Resources\Images\*" />
@@ -98,6 +102,9 @@
 		<Compile Remove="AetherVault.Tests\**" />	
 		<EmbeddedResource Remove="AetherVault.Tests\**" />
 		<None Remove="AetherVault.Tests\**" />
+		<Compile Remove="AetherVault.Mtg\**" />
+		<EmbeddedResource Remove="AetherVault.Mtg\**" />
+		<None Remove="AetherVault.Mtg\**" />
 		<None Remove="BENCHMARK_RESULTS.md" />
 		<None Remove="MTGFetchMAUI.csproj.Backup.tmp" />
 		<None Remove="Resources\Splash\_splash.svg" />
