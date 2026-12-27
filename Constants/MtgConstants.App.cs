@@ -2,8 +2,9 @@ namespace AetherVault.Constants;
 
 /// <summary>
 /// App-only constants that would otherwise drag deck-download and UI cache concerns into the lookup SDK.
+/// Must not be named <c>MtgConstants</c>: partial classes cannot span assemblies, so it would hide the AetherVault.Mtg one.
 /// </summary>
-public static partial class MtgConstants
+public static class MtgAppConstants
 {
     // ── Deck Category Names ─────────────────────────────────────────
 
