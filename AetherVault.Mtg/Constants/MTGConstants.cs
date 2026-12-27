@@ -41,12 +41,6 @@ public static partial class MtgConstants
     public const string LandForest = "Forest";
     public const string LandWastes = "Wastes";
 
-    // ── Deck Category Names ─────────────────────────────────────────
-
-    public const string CategoryRamp = "ramp";
-    public const string CategoryDraw = "draw";
-    public const string CategoryRemoval = "removal";
-
     // ── Card Text Search Keywords ───────────────────────────────────
 
     public const string KeywordSearchLibrary = "search your library";
@@ -79,17 +73,6 @@ public static partial class MtgConstants
 
     public const string DbDriverSqlite = "SQLite";
 
-    // ── MTGJSON Decks (catalog + individual deck download) ──────────────
-
-    /// <summary>URL to download the full deck list catalog (zip containing DeckList.json).</summary>
-    public const string MtgJsonDeckListUrl = "https://mtgjson.com/api/v5/DeckList.json.zip";
-    /// <summary>Direct URL to DeckList.json (uncompressed fallback when zip fails).</summary>
-    public const string MtgJsonDeckListJsonUrl = "https://mtgjson.com/api/v5/DeckList.json";
-    /// <summary>Base URL for a single deck JSON. Append fileName + ".json" e.g. "Commander_2021_Arcane_Maelstrom_C21.json".</summary>
-    public const string MtgJsonDeckBaseUrl = "https://mtgjson.com/api/v5/decks/";
-    /// <summary>Local cache filename for the deck list catalog (stored in app data).</summary>
-    public const string MtgJsonDeckListCacheFile = "DeckList.json";
-
     // ── File / Path Constants ──────────────────────────────────────
 
     // OLD:
@@ -101,7 +84,6 @@ public static partial class MtgConstants
     public const string FileAllPrintingsZip = "MTG_App_DB.zip"; // GitHub release asset
     public const string FileCollectionDb = "MyCollection.sqlite";
     public const string FilePricesDb = "prices.sqlite";
-    public const string FileSymbolCache = "SymbolCache.json";
     public const string FilePricesTempZip = "AllPricesToday_temp.zip";
     public const string FilePricesTempSqlite = "AllPricesToday_temp.sqlite";
     public const string AppRootFolder = "MTGApp";

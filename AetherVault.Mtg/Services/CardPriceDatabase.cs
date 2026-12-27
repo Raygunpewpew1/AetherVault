@@ -11,8 +11,16 @@ namespace AetherVault.Services;
 /// </summary>
 public class CardPriceDatabase : IDisposable
 {
+    private readonly string _pricesDatabasePath;
     private SqliteConnection? _connection;
     private readonly SemaphoreSlim _lock = new(1, 1);
+
+    /// <param name="pricesDatabasePath">Absolute path to the prices SQLite file. The host owns path resolution.</param>
+    public CardPriceDatabase(string pricesDatabasePath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(pricesDatabasePath);
+        _pricesDatabasePath = pricesDatabasePath;
+    }
 
     public bool IsConnected => _connection?.State == System.Data.ConnectionState.Open;
 
@@ -24,7 +32,7 @@ public class CardPriceDatabase : IDisposable
     {
         if (IsConnected) return;
 
-        var dbPath = AppDataManager.GetPricesDatabasePath();
+        var dbPath = _pricesDatabasePath;
         var connStr = new SqliteConnectionStringBuilder
         {
             DataSource = dbPath,
@@ -92,7 +100,7 @@ public class CardPriceDatabase : IDisposable
         }
         catch (Exception ex)
         {
-            Logger.LogStuff($"GetCardPrices failed for {uuid}: {ex.Message}", LogLevel.Error);
+            MtgLog.Error($"GetCardPrices failed for {uuid}: {ex.Message}");
             return (false, CardPriceData.Empty);
         }
         finally
@@ -118,7 +126,7 @@ public class CardPriceDatabase : IDisposable
         try
         {
             if (!IsConnected) return [];
-            dbPath = AppDataManager.GetPricesDatabasePath();
+            dbPath = _pricesDatabasePath;
         }
         finally
         {
@@ -148,7 +156,7 @@ public class CardPriceDatabase : IDisposable
         }
         catch (Exception ex)
         {
-            Logger.LogStuff($"GetCardPricesBulk failed: {ex.Message}", LogLevel.Error);
+            MtgLog.Error($"GetCardPricesBulk failed: {ex.Message}");
             return [];
         }
     }
@@ -157,14 +165,16 @@ public class CardPriceDatabase : IDisposable
     /// Loads paper prices for every distinct card UUID in the user's collection via one query (collection DB attached as col).
     /// Cards with no price rows are omitted from the dictionary (same as bulk-by-uuid).
     /// </summary>
-    public async Task<Dictionary<string, CardPriceData>> GetCardPricesForCollectionAsync()
+    public async Task<Dictionary<string, CardPriceData>> GetCardPricesForCollectionAsync(string collectionDatabasePath)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(collectionDatabasePath);
+
         await _lock.WaitAsync();
         try
         {
             if (!IsConnected) return [];
 
-            await EnsureCollectionAttachedAsync(_connection!);
+            await EnsureCollectionAttachedAsync(_connection!, collectionDatabasePath);
 
             var rows = (await _connection!.QueryAsync<BulkPriceRow>(SqlQueries.PricesGetAllForCollection)).ToList();
             var result = new Dictionary<string, CardPriceData>(StringComparer.Ordinal);
@@ -182,7 +192,7 @@ public class CardPriceDatabase : IDisposable
         }
         catch (Exception ex)
         {
-            Logger.LogStuff($"GetCardPricesForCollection failed: {ex.Message}", LogLevel.Error);
+            MtgLog.Error($"GetCardPricesForCollection failed: {ex.Message}");
             return [];
         }
         finally
@@ -195,8 +205,10 @@ public class CardPriceDatabase : IDisposable
     /// Computes collection total value directly in SQLite using provider priority and finish fallback.
     /// Expects the collection DB to be attached as alias "col" (attached on demand if needed).
     /// </summary>
-    public async Task<double> GetCollectionTotalValueAsync(IReadOnlyList<PriceVendor> vendorPriority)
+    public async Task<double> GetCollectionTotalValueAsync(IReadOnlyList<PriceVendor> vendorPriority, string collectionDatabasePath)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(collectionDatabasePath);
+
         if (vendorPriority.Count == 0)
             return 0;
 
@@ -207,7 +219,7 @@ public class CardPriceDatabase : IDisposable
         {
             if (!IsConnected) return 0;
 
-            await EnsureCollectionAttachedAsync(_connection!);
+            await EnsureCollectionAttachedAsync(_connection!, collectionDatabasePath);
 
             var total = await _connection!.ExecuteScalarAsync<double>(
                 SqlQueries.PricesGetCollectionTotalValue,
@@ -223,7 +235,7 @@ public class CardPriceDatabase : IDisposable
         }
         catch (Exception ex)
         {
-            Logger.LogStuff($"GetCollectionTotalValue failed: {ex.Message}", LogLevel.Warning);
+            MtgLog.Warning($"GetCollectionTotalValue failed: {ex.Message}");
             return 0;
         }
         finally
@@ -404,14 +416,14 @@ public class CardPriceDatabase : IDisposable
         await _connection!.ExecuteAsync(sql);
     }
 
-    private static async Task EnsureCollectionAttachedAsync(SqliteConnection conn)
+    private static async Task EnsureCollectionAttachedAsync(SqliteConnection conn, string collectionDatabasePath)
     {
         var attached = await conn.ExecuteScalarAsync<string?>(
             "SELECT name FROM pragma_database_list WHERE name = 'col' LIMIT 1");
 
         if (!string.Equals(attached, "col", StringComparison.Ordinal))
         {
-            var collectionDbPath = AppDataManager.GetCollectionDatabasePath().Replace("'", "''");
+            var collectionDbPath = collectionDatabasePath.Replace("'", "''");
             await conn.ExecuteAsync($"ATTACH DATABASE '{collectionDbPath}' AS col");
         }
     }

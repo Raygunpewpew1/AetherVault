@@ -361,8 +361,11 @@ public class CardRepository : ICardRepository
 
         return await WithMtgConnectionAsync(async () =>
         {
+            var sql = _db.HasCollectionAttached
+                ? SqlQueries.SelectOtherPrintingsByOracleId
+                : SqlQueries.SelectOtherPrintingsByOracleIdCatalog;
             var rows = await _db.MtgConnection.QueryAsync<OtherPrintingDbRow>(
-                SqlQueries.SelectOtherPrintingsByOracleId,
+                sql,
                 new { OracleId = oracleId.Trim() });
 
             var list = new List<OtherPrintingSummary>();
