@@ -297,8 +297,11 @@ public partial class LoadingViewModel : BaseViewModel
         // Subscribe to progress
         AppDataManager.OnProgress = (msg, pct) =>
         {
-            StatusMessage = msg;
-            Progress = pct / 100.0;
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                StatusMessage = msg;
+                Progress = pct / 100.0;
+            });
         };
 
         // Use AppDataManager directly for the download task

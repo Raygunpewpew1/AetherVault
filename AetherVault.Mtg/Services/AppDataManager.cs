@@ -393,7 +393,7 @@ public static class AppDataManager
             UpdateProgress("Verifying database...", 97);
 
             // Run validation off the caller's sync context so a UI-thread-affined continuation cannot
-            // compete with BeginInvokeOnMainThread progress updates during quick_check on a large DB.
+            // compete with progress updates during quick_check on a large DB.
             var valid = await Task.Run(async () => await ValidateMtgDatabaseAsync(ct).ConfigureAwait(false), ct)
                 .ConfigureAwait(false);
             if (!valid)
@@ -576,7 +576,7 @@ public static class AppDataManager
 
     private static void UpdateProgress(string message, int percent)
     {
-        // Ensure this runs on main thread if updating UI
-        MainThread.BeginInvokeOnMainThread(() => OnProgress?.Invoke(message, percent));
+        // Hosts that update UI should marshal in their OnProgress handler.
+        OnProgress?.Invoke(message, percent);
     }
 }
