@@ -8,7 +8,7 @@ namespace AetherVault.Services;
 /// </summary>
 public class CardPriceManager : IDisposable
 {
-    private readonly CardPriceDatabase _database = new();
+    private readonly CardPriceDatabase _database = new(AppDataManager.GetPricesDatabasePath());
     private readonly CardPriceSqLiteSync _sync = new();
     private Timer? _checkTimer;
     private volatile bool _isChecking;
@@ -135,7 +135,7 @@ public class CardPriceManager : IDisposable
     /// </summary>
     public async Task<Dictionary<string, CardPriceData>> GetCardPricesForCollectionAsync()
     {
-        return await _database.GetCardPricesForCollectionAsync();
+        return await _database.GetCardPricesForCollectionAsync(AppDataManager.GetCollectionDatabasePath());
     }
 
     /// <summary>
@@ -143,7 +143,7 @@ public class CardPriceManager : IDisposable
     /// </summary>
     public async Task<double> GetCollectionTotalValueAsync(IReadOnlyList<PriceVendor> vendorPriority)
     {
-        return await _database.GetCollectionTotalValueAsync(vendorPriority);
+        return await _database.GetCollectionTotalValueAsync(vendorPriority, AppDataManager.GetCollectionDatabasePath());
     }
 
     /// <summary>

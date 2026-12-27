@@ -53,6 +53,9 @@ public static class MauiProgram
                 fonts.AddFont("CrimsonText-Italic.ttf", "SerifFontItalic");
             });
 
+        // Library diagnostics go to the existing app file logger.
+        MtgLog.Write = Logger.LogStuff;
+
         // ── Services (singleton = one instance for the whole app) ─────
         builder.Services.AddSingleton<IDialogService, DialogService>();
         builder.Services.AddSingleton<DatabaseManager>();

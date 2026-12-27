@@ -834,7 +834,38 @@ public static class SqlQueries
     /// <summary>MTGJSON Commander game changer flag (tokens union uses NULL → no match).</summary>
     public const string CondGameChangerOnly = "(c.isGameChanger = 1)";
 
-    /// <summary>Other paper printings sharing the same Scryfall oracle id (primary face only).</summary>
+    /// <summary>
+    /// Other paper printings sharing the same Scryfall oracle id (primary face only).
+    /// Catalog-only: ownership columns are zero so MTG-only opens do not need <c>col.my_collection</c>.
+    /// </summary>
+    public const string SelectOtherPrintingsByOracleIdCatalog = """
+        SELECT
+            c.uuid AS Uuid,
+            ci.scryfallId AS ScryfallId,
+            c.setCode AS SetCode,
+            s.name AS SetName,
+            c.number AS Number,
+            c.rarity AS Rarity,
+            s.releaseDate AS SetReleaseDate,
+            0 AS CollectionQuantity,
+            0 AS IsFoilOwned,
+            0 AS IsEtchedOwned
+        FROM cards c
+        INNER JOIN cardIdentifiers ci ON c.uuid = ci.uuid
+        LEFT JOIN sets s ON c.setCode = s.code
+        WHERE ci.scryfallOracleId = @OracleId
+          AND (c.side = 'a' OR c.side IS NULL OR TRIM(c.side) = '')
+        ORDER BY
+            s.releaseDate DESC NULLS LAST,
+            c.setCode COLLATE NOCASE,
+            c.number
+        LIMIT 200
+        """;
+
+    /// <summary>
+    /// Other paper printings sharing the same Scryfall oracle id (primary face only).
+    /// Requires the collection DB attached as <c>col</c> so ownership can sort owned printings first.
+    /// </summary>
     public const string SelectOtherPrintingsByOracleId = """
         SELECT
             c.uuid AS Uuid,

@@ -115,7 +115,7 @@ public class CardManager : IDisposable
     {
         var mtgPath = AppDataManager.GetMtgDatabasePath();
         var collectionPath = AppDataManager.GetCollectionDatabasePath();
-        var connected = await _databaseManager.ConnectAsync(mtgPath, collectionPath);
+        var connected = await _databaseManager.ConnectAsync(mtgPath, collectionPath, AppDataManager.GetAppDataPath());
         if (connected)
         {
             _mtgDatabaseUpdating = false;

@@ -1,4 +1,3 @@
-using AetherVault.Services;
 using Dapper;
 using Microsoft.Data.Sqlite;
 using System.Data;
@@ -7,7 +6,8 @@ namespace AetherVault.Data;
 
 /// <summary>
 /// Thread-safe manager for the two SQLite databases: MTG (read-only card data) and Collection (read-write for user data).
-/// ConnectAsync opens both and attaches the collection DB to the MTG connection so queries can join across them (e.g. col.my_collection).
+/// <see cref="ConnectMtgAsync"/> opens only the MTG catalog. <see cref="ConnectAsync"/> opens both and attaches the collection DB
+/// to the MTG connection so queries can join across them (e.g. col.my_collection).
 /// MTG reads use a small pool so a slow search does not block collection writes. Never hold connections outside this class.
 /// </summary>
 public sealed class DatabaseManager : IDisposable
@@ -24,6 +24,9 @@ public sealed class DatabaseManager : IDisposable
     private readonly SemaphoreSlim _lifecycleLock = new(1, 1);
     private readonly SemaphoreSlim _collectionLock = new(1, 1);
     private volatile bool _isConnected;
+    private volatile bool _isMtgConnected;
+    private volatile bool _hasCollectionAttached;
+    private string? _collectionSchemaMarkerDirectory;
     private bool _disposed;
 
     private const int MaxConnectionRetries = 3;
@@ -49,15 +52,73 @@ public sealed class DatabaseManager : IDisposable
     }
 
     /// <summary>
+    /// Opens the read-only MTG catalog and read pool without creating or attaching a collection DB.
+    /// </summary>
+    public async Task<bool> ConnectMtgAsync(string mtgDbPath)
+    {
+        await _lifecycleLock.WaitAsync();
+        try
+        {
+            if (_isMtgConnected && !_hasCollectionAttached) return true;
+            if (_isConnected) return true;
+
+            if (!File.Exists(mtgDbPath))
+                return false;
+
+            var retryCount = 0;
+            while (retryCount < MaxConnectionRetries)
+            {
+                try
+                {
+                    if (_mtgConnection is null || _mtgConnection.State != System.Data.ConnectionState.Open)
+                    {
+                        _mtgConnection?.Dispose();
+                        _mtgConnection = await OpenMtgReadConnectionAsync(mtgDbPath, collectionDbPath: null);
+                    }
+
+                    await OpenMtgReadPoolAsync(mtgDbPath, collectionDbPath: null);
+
+                    _hasCollectionAttached = false;
+                    _isMtgConnected = true;
+                    _isConnected = false;
+                    return true;
+                }
+                catch (Exception)
+                {
+                    retryCount++;
+                    if (retryCount >= MaxConnectionRetries) throw;
+                    await Task.Delay(100 * retryCount);
+                    DisconnectInternal();
+                }
+            }
+
+            return false;
+        }
+        finally
+        {
+            _lifecycleLock.Release();
+        }
+    }
+
+    /// <summary>
     /// Connects to both the MTG and Collection SQLite databases.
     /// Creates collection tables if they don't exist.
     /// </summary>
-    public async Task<bool> ConnectAsync(string mtgDbPath, string collectionDbPath)
+    /// <param name="collectionSchemaMarkerDirectory">
+    /// Host directory for the collection schema version marker. When null or empty, migrations always run.
+    /// </param>
+    public async Task<bool> ConnectAsync(string mtgDbPath, string collectionDbPath, string? collectionSchemaMarkerDirectory = null)
     {
         await _lifecycleLock.WaitAsync();
         try
         {
             if (_isConnected) return true;
+
+            // MTG-only connections have no collection attach; close them before opening the dual-DB path.
+            if (_isMtgConnected)
+                DisconnectInternal();
+
+            _collectionSchemaMarkerDirectory = collectionSchemaMarkerDirectory;
 
             if (!File.Exists(mtgDbPath))
             {
@@ -95,6 +156,8 @@ public sealed class DatabaseManager : IDisposable
 
                     await OpenMtgReadPoolAsync(mtgDbPath, collectionDbPath);
 
+                    _hasCollectionAttached = true;
+                    _isMtgConnected = true;
                     _isConnected = true;
                     return true;
                 }
@@ -130,16 +193,23 @@ public sealed class DatabaseManager : IDisposable
     public SqliteConnection CollectionConnection =>
         _collectionConnection ?? throw new InvalidOperationException("Collection database not connected.");
 
-    /// <summary>Thread-safe connection status check.</summary>
+    /// <summary>True when both the MTG catalog and collection databases are open.</summary>
     public bool IsConnected => _isConnected &&
         (_mtgConnection?.State == System.Data.ConnectionState.Open) &&
         (_collectionConnection?.State == System.Data.ConnectionState.Open);
 
+    /// <summary>True when the MTG catalog is open, with or without a collection DB.</summary>
+    public bool IsMtgConnected => _isMtgConnected &&
+        (_mtgConnection?.State == System.Data.ConnectionState.Open);
+
+    /// <summary>True when MTG connections have the collection DB attached as <c>col</c>.</summary>
+    public bool HasCollectionAttached => _hasCollectionAttached && IsConnected;
+
     /// <summary>Disconnect and reconnect.</summary>
-    public async Task<bool> ReconnectAsync(string mtgDbPath, string collectionDbPath)
+    public async Task<bool> ReconnectAsync(string mtgDbPath, string collectionDbPath, string? collectionSchemaMarkerDirectory = null)
     {
         await DisconnectAsync();
-        return await ConnectAsync(mtgDbPath, collectionDbPath);
+        return await ConnectAsync(mtgDbPath, collectionDbPath, collectionSchemaMarkerDirectory);
     }
 
     /// <summary>Close all connections.</summary>
@@ -272,7 +342,7 @@ public sealed class DatabaseManager : IDisposable
     /// </summary>
     public async Task<T> WithMtgReadAsync<T>(Func<Task<T>> action)
     {
-        if (!IsConnected)
+        if (!IsMtgConnected)
             throw new InvalidOperationException("Database not connected.");
 
         var slot = await RentMtgReadSlotAsync();
@@ -280,7 +350,7 @@ public sealed class DatabaseManager : IDisposable
         _borrowedMtgConnection.Value = slot.Connection;
         try
         {
-            if (!IsConnected || slot.Connection is null)
+            if (!IsMtgConnected || slot.Connection is null)
                 throw new InvalidOperationException("Database not connected.");
             return await action();
         }
@@ -291,17 +361,20 @@ public sealed class DatabaseManager : IDisposable
         }
     }
 
-    private async Task<SqliteConnection> OpenMtgReadConnectionAsync(string mtgDbPath, string collectionDbPath)
+    private async Task<SqliteConnection> OpenMtgReadConnectionAsync(string mtgDbPath, string? collectionDbPath)
     {
         var connection = CreateConnection(mtgDbPath, readOnly: true);
         await connection.OpenAsync();
         await ConfigureConnectionAsync(connection, isCollection: false);
-        var escapedCollPath = collectionDbPath.Replace("'", "''");
-        await AttachCollectionSchemaAsync(connection, escapedCollPath);
+        if (!string.IsNullOrEmpty(collectionDbPath))
+        {
+            var escapedCollPath = collectionDbPath.Replace("'", "''");
+            await AttachCollectionSchemaAsync(connection, escapedCollPath);
+        }
         return connection;
     }
 
-    private async Task OpenMtgReadPoolAsync(string mtgDbPath, string collectionDbPath)
+    private async Task OpenMtgReadPoolAsync(string mtgDbPath, string? collectionDbPath)
     {
         foreach (var slot in _mtgReadSlots)
         {
@@ -330,6 +403,7 @@ public sealed class DatabaseManager : IDisposable
     private void DrainLocksForDisconnect()
     {
         _isConnected = false;
+        _isMtgConnected = false;
         _collectionLock.Wait();
         foreach (var slot in _mtgReadSlots)
             slot.Gate.Wait();
@@ -338,6 +412,7 @@ public sealed class DatabaseManager : IDisposable
     private async Task DrainLocksForDisconnectAsync()
     {
         _isConnected = false;
+        _isMtgConnected = false;
         await _collectionLock.WaitAsync();
         foreach (var slot in _mtgReadSlots)
             await slot.Gate.WaitAsync();
@@ -378,7 +453,7 @@ public sealed class DatabaseManager : IDisposable
                 PRAGMA temp_store = MEMORY;
                 """);
 
-            Logger.LogStuff("Configured collection database PRAGMAs: journal_mode=WAL, synchronous=NORMAL.", LogLevel.Debug);
+            MtgLog.Debug("Configured collection database PRAGMAs: journal_mode=WAL, synchronous=NORMAL.");
         }
         else
         {
@@ -394,7 +469,7 @@ public sealed class DatabaseManager : IDisposable
                 PRAGMA mmap_size = 268435456;
                 """);
 
-            Logger.LogStuff("Configured MTG master database PRAGMAs for read-optimized access.", LogLevel.Debug);
+            MtgLog.Debug("Configured MTG master database PRAGMAs for read-optimized access.");
         }
     }
 
@@ -415,15 +490,15 @@ public sealed class DatabaseManager : IDisposable
         public string Name { get; set; } = "";
     }
 
-    private static async Task MigrateCollectionSchemaAsync(SqliteConnection conn)
+    private async Task MigrateCollectionSchemaAsync(SqliteConnection conn)
     {
         if (IsCollectionSchemaMarkerCurrent())
         {
-            Logger.LogStuff("Collection schema migration skipped (marker matches).", LogLevel.Debug);
+            MtgLog.Debug("Collection schema migration skipped (marker matches).");
             return;
         }
 
-        Logger.LogStuff("Starting collection schema migration check.", LogLevel.Info);
+        MtgLog.Info("Starting collection schema migration check.");
 
         bool hasSortOrder = false;
         bool hasIsFoil = false;
@@ -443,32 +518,32 @@ public sealed class DatabaseManager : IDisposable
 
         if (!hasSortOrder)
         {
-            Logger.LogStuff("Migrating collection table: adding sort_order column and seeding values.", LogLevel.Info);
+            MtgLog.Info("Migrating collection table: adding sort_order column and seeding values.");
             await ExecuteNonQueryAsync(conn, SqlQueries.CollectionAddSortOrder);
             await ExecuteNonQueryAsync(conn, SqlQueries.CollectionSeedSortOrder);
         }
 
         if (!hasIsFoil)
         {
-            Logger.LogStuff("Migrating collection table: adding is_foil column.", LogLevel.Info);
+            MtgLog.Info("Migrating collection table: adding is_foil column.");
             await ExecuteNonQueryAsync(conn, SqlQueries.CollectionAddIsFoil);
         }
 
         if (!hasIsEtched)
         {
-            Logger.LogStuff("Migrating collection table: adding is_etched column.", LogLevel.Info);
+            MtgLog.Info("Migrating collection table: adding is_etched column.");
             await ExecuteNonQueryAsync(conn, SqlQueries.CollectionAddIsEtched);
         }
 
         if (!hasReferencePriceUsd)
         {
-            Logger.LogStuff("Migrating collection table: adding reference_price_usd column.", LogLevel.Info);
+            MtgLog.Info("Migrating collection table: adding reference_price_usd column.");
             await ExecuteNonQueryAsync(conn, SqlQueries.CollectionAddReferencePriceUsd);
         }
 
         if (!hasReferenceCapturedAt)
         {
-            Logger.LogStuff("Migrating collection table: adding reference_captured_at column.", LogLevel.Info);
+            MtgLog.Info("Migrating collection table: adding reference_captured_at column.");
             await ExecuteNonQueryAsync(conn, SqlQueries.CollectionAddReferenceCapturedAt);
         }
 
@@ -486,29 +561,33 @@ public sealed class DatabaseManager : IDisposable
 
         if (!hasCommanderName)
         {
-            Logger.LogStuff("Migrating decks table: adding CommanderName column.", LogLevel.Info);
+            MtgLog.Info("Migrating decks table: adding CommanderName column.");
             await ExecuteNonQueryAsync(conn, SqlQueries.DecksAddCommanderName);
         }
 
         if (!hasCommanderArchetype)
         {
-            Logger.LogStuff("Migrating decks table: adding CommanderArchetype column.", LogLevel.Info);
+            MtgLog.Info("Migrating decks table: adding CommanderArchetype column.");
             await ExecuteNonQueryAsync(conn, SqlQueries.DecksAddCommanderArchetype);
         }
 
         WriteCollectionSchemaMarker();
-        Logger.LogStuff("Collection schema migration check completed.", LogLevel.Info);
+        MtgLog.Info("Collection schema migration check completed.");
     }
 
-    private static string GetCollectionSchemaMarkerPath() =>
-        Path.Combine(AppDataManager.GetAppDataPath(), CollectionSchemaMarkerFile);
+    private string? GetCollectionSchemaMarkerPath()
+    {
+        if (string.IsNullOrWhiteSpace(_collectionSchemaMarkerDirectory))
+            return null;
+        return Path.Combine(_collectionSchemaMarkerDirectory, CollectionSchemaMarkerFile);
+    }
 
-    private static bool IsCollectionSchemaMarkerCurrent()
+    private bool IsCollectionSchemaMarkerCurrent()
     {
         try
         {
             var path = GetCollectionSchemaMarkerPath();
-            if (!File.Exists(path))
+            if (path is null || !File.Exists(path))
                 return false;
 
             var stored = File.ReadAllText(path).Trim();
@@ -520,29 +599,35 @@ public sealed class DatabaseManager : IDisposable
         }
     }
 
-    private static void WriteCollectionSchemaMarker()
-    {
-        try
-        {
-            File.WriteAllText(GetCollectionSchemaMarkerPath(), CollectionSchemaVersion.ToString());
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            Logger.LogStuff($"Could not write collection schema marker: {ex.Message}", LogLevel.Warning);
-        }
-    }
-
-    public static void ClearCollectionSchemaMarker()
+    private void WriteCollectionSchemaMarker()
     {
         try
         {
             var path = GetCollectionSchemaMarkerPath();
+            if (path is null)
+                return;
+            File.WriteAllText(path, CollectionSchemaVersion.ToString());
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MtgLog.Warning($"Could not write collection schema marker: {ex.Message}");
+        }
+    }
+
+    /// <summary>Deletes the collection schema marker in <paramref name="markerDirectory"/> if it exists.</summary>
+    public static void ClearCollectionSchemaMarker(string markerDirectory)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(markerDirectory))
+                return;
+            var path = Path.Combine(markerDirectory, CollectionSchemaMarkerFile);
             if (File.Exists(path))
                 File.Delete(path);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Logger.LogStuff($"Could not clear collection schema marker: {ex.Message}", LogLevel.Warning);
+            MtgLog.Warning($"Could not clear collection schema marker: {ex.Message}");
         }
     }
 
@@ -569,7 +654,7 @@ public sealed class DatabaseManager : IDisposable
             }
             catch (Exception ex)
             {
-                Logger.LogStuff($"Could not DETACH stale schema col before ATTACH: {ex.Message}", LogLevel.Warning);
+                MtgLog.Warning($"Could not DETACH stale schema col before ATTACH: {ex.Message}");
             }
         }
 
@@ -579,6 +664,8 @@ public sealed class DatabaseManager : IDisposable
     private void DisconnectInternal()
     {
         _isConnected = false;
+        _isMtgConnected = false;
+        _hasCollectionAttached = false;
 
         foreach (var slot in _mtgReadSlots)
             CloseAndDispose(ref slot.Connection, "MTG read pool");
@@ -602,7 +689,7 @@ public sealed class DatabaseManager : IDisposable
         }
         catch (Exception ex)
         {
-            Logger.LogStuff($"Disconnect: error closing {label} connection: {ex.Message}", LogLevel.Warning);
+            MtgLog.Warning($"Disconnect: error closing {label} connection: {ex.Message}");
         }
         finally
         {
