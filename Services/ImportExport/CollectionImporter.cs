@@ -12,12 +12,12 @@ public class ImportResult
 
 public class CollectionImporter
 {
-    private readonly CardManager _cardManager;
+    private readonly ICollectionService _collectionService;
     private readonly ICardRepository _cardRepo;
 
-    public CollectionImporter(CardManager cardManager, ICardRepository cardRepo)
+    public CollectionImporter(ICollectionService collectionService, ICardRepository cardRepo)
     {
-        _cardManager = cardManager;
+        _collectionService = collectionService;
         _cardRepo = cardRepo;
     }
 
@@ -187,7 +187,7 @@ public class CollectionImporter
         // Add all cards using the bulk method
         if (cardsToAdd.Count > 0)
         {
-            await _cardManager.AddCardsToCollectionBulkAsync(cardsToAdd);
+            await _collectionService.AddCardsToCollectionBulkAsync(cardsToAdd);
         }
 
         onProgress?.Invoke(

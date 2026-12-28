@@ -38,7 +38,7 @@ AetherVault/
 │   └── Services/                    # CardPriceDatabase, OracleReprintCollapse
 ├── Models/                          # Collection and deck entities (app-only)
 ├── Data/                            # CollectionRepository, DeckRepository
-├── Services/                        # CardManager, image cache/download, pricing UI, SVG caches,
+├── Services/                        # Catalog lifecycle, search, collection, prices, image cache/download, SVG caches,
 │   └── DeckBuilder/                 # DeckBuilderService, DeckValidator
 ├── ViewModels/
 ├── Pages/                           # Search, CardDetail, SearchFiltersSheet, Collection, Stats, Loading,
@@ -55,7 +55,7 @@ AetherVault/
 └── AetherVault.slnx
 ```
 
-**Lookup rule:** card/token/search/model/SQL/price-query code lives in **`AetherVault.Mtg`**. Do not copy those sources back into the MAUI project. UI, collection UX, decks, image download/cache, and **`CardManager`** stay in the MAUI app.
+**Lookup rule:** card/token/search/model/SQL/price-query code lives in **`AetherVault.Mtg`**. Do not copy those sources back into the MAUI project. UI, collection UX, decks, image download/cache, catalog lifecycle, and price coordination stay in the MAUI app.
 
 ---
 
@@ -73,13 +73,17 @@ Pages bind to ViewModels; use `[ObservableProperty]`, `[RelayCommand]`, `[Notify
 - `ITokenRepository` / `TokenRepository` — token lookups (**`AetherVault.Mtg`**).
 - `ICollectionRepository` / `CollectionRepository` — user collection DB (MAUI app).
 - `IDeckRepository` / `DeckRepository` — decks in the collection DB (MAUI app).
-- **`CardManager`** stays in the MAUI app and coordinates cross-cutting work (startup, images, collection events, DB replacement).
+- **`ICatalogLifecycleService`** owns startup, DB connect/replace, and download events.
+- **`ICardSearchService`** owns UI search helpers and card lookups.
+- **`ICollectionService`** owns collection mutations, queries, and `CollectionVersion`.
+- **`IPriceService`** owns price DB startup, lookups, collection value, and warm caches.
+- Image download/cache stays on **`ImageDownloadService`**.
 
-Register repos via **interfaces** in `MauiProgram.cs` for testability. `MauiProgram` still registers `DatabaseManager`, repositories, and `CardManager`. `DatabaseManager` and the card/token repositories come from the library.
+Register repos and these app services via **interfaces** in `MauiProgram.cs` for testability. `MauiProgram` still registers `DatabaseManager` and the repositories. `DatabaseManager` and the card/token repositories come from the library.
 
 ### Dependency injection (`MauiProgram.cs`)
 
-- **Singleton**: `DatabaseManager` (library), `CardManager` (app), image caches, repos, `CardGalleryContext`, etc.
+- **Singleton**: `DatabaseManager` (library), catalog/search/collection/price services (app), image caches, repos, `CardGalleryContext`, etc.
 - **Transient**: Modal pages and their VMs (e.g. `CardDetailPage`, `LoadingPage`).
 
 ### Fluent SQL
@@ -124,7 +128,7 @@ Add search predicates only through **`MTGSearchHelper`** in **`AetherVault.Mtg`*
 
 ```
 App → LoadingPage → LoadingViewModel.OnAppearing()
-  → CardManager.InitializeAsync()
+  → ICatalogLifecycleService.InitializeAsync()
       → AppDataManager (download/validate MTG DB)
       → DatabaseManager.ConnectAsync() (MTG RO + collection RW; create tables if needed)
   → AppShell → Search / Collection / Stats (and other tabs/routes)
@@ -182,7 +186,7 @@ Use enums, not magic strings: `LegalityStatus`, `CardRarity`, `CardLayout`, `Dec
 - Filter/sort large sets in **SQLite**, not large in-memory LINQ.
 - Short fixed strings: prefer **`string.Create`** / `Span<char>` when it matters.
 - Cache **`Enum.GetValues<T>()`** in `static readonly` in hot paths.
-- Prices: **`CardManager.GetCardPricesBulkAsync`** + **`CardGrid.UpdateCardPricesBulk`** for visible rows.
+- Prices: **`IPriceService.GetCardPricesBulkAsync`** + **`CardGrid.UpdateCardPricesBulk`** for visible rows.
 - Rapid filter/search: **`CancellationTokenSource`** — cancel/recreate on new input (`CollectionViewModel`).
 - **`GridLayoutEngine`**: `visibleEnd` = `lastRow * columns - 1` (spacing included in `lastRow` math).
 - **`CardGrid.SetCollection`**: may drop async-loaded prices — re-query **`GetVisibleRange()`** and reload prices on MainThread.
@@ -230,7 +234,7 @@ UraniumUI (MIT) replaced Syncfusion for licensing reasons.
 - **C#**: preview language, nullable enabled, implicit usings; XAML **SourceGen** where enabled.
 - **Naming**: `*ViewModel`, `*Page`, `*Service`/`*Manager`, `I*Repository`, SQL in **`SQLQueries`**, app strings in **`MtgConstants`** (where appropriate).
 - **New lookup/search/price-query work**: put it in **`AetherVault.Mtg`**. Keep namespaces (`AetherVault.Data`, `AetherVault.Models`, and so on).
-- **New app feature**: Model → `IRepository` + impl → SQL → `CardManager` if needed → VM → Page → register in **`MauiProgram`** / **`AppShell`**.
+- **New app feature**: Model → `IRepository` + impl → SQL → catalog/search/collection/price service if needed → VM → Page → register in **`MauiProgram`** / **`AppShell`**.
 - **DB**: always **`DatabaseManager`** semaphore; **never** write to the MTG master DB.
 - **`Card`**: map new columns in **`CardMapper`** (library).
 - **Pricing**: `CardPriceManager` / related — confirm wiring for the flow you touch.

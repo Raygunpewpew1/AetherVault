@@ -15,14 +15,14 @@ public partial class DeckDetailViewModel(
     DeckBuilderService deckService,
     ICardRepository cardRepository,
     ICollectionRepository collectionRepository,
-    CardManager cardManager,
+    IPriceService priceService,
     IToastService toast,
     IDialogService dialogService) : BaseViewModel
 {
     private readonly DeckBuilderService _deckService = deckService;
     private readonly ICardRepository _cardRepository = cardRepository;
     private readonly ICollectionRepository _collectionRepository = collectionRepository;
-    private readonly CardManager _cardManager = cardManager;
+    private readonly IPriceService _priceService = priceService;
     private readonly IToastService _toast = toast;
     private readonly IDialogService _dialogService = dialogService;
     private Dictionary<string, Card> _cardMapCache = [];
@@ -612,7 +612,7 @@ public partial class DeckDetailViewModel(
             {
                 try
                 {
-                    var priceMap = await _cardManager.GetCardPricesBulkAsync(uuids);
+                    var priceMap = await _priceService.GetCardPricesBulkAsync(uuids);
                     await MainThread.InvokeOnMainThreadAsync(() =>
                     {
                         ApplyDeckPricesToSectionLists(commander, main, sideboard, priceMap);
@@ -814,7 +814,7 @@ public partial class DeckDetailViewModel(
 
         try
         {
-            var map = await _cardManager.GetCardPricesBulkAsync(uuids);
+            var map = await _priceService.GetCardPricesBulkAsync(uuids);
             MainThread.BeginInvokeOnMainThread(() =>
             {
                 foreach (var item in EnumerateAllDeckRowsForPricing())
@@ -844,7 +844,7 @@ public partial class DeckDetailViewModel(
 
         try
         {
-            var map = await _cardManager.GetCardPricesBulkAsync(need);
+            var map = await _priceService.GetCardPricesBulkAsync(need);
             MainThread.BeginInvokeOnMainThread(() =>
             {
                 foreach (var item in EnumerateAllDeckRowsForPricing())

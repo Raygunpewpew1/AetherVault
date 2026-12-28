@@ -25,9 +25,9 @@ public partial class SearchFiltersPage : ContentPage
     /// Call immediately after resolving from DI and before pushing the page.
     /// Configures the ViewModel with the caller's context and subscribes to the close signal.
     /// </summary>
-    public void Init(ISearchFilterTarget target, CardManager cardManager)
+    public void Init(ISearchFilterTarget target)
     {
-        ViewModel.Configure(target, cardManager);
+        ViewModel.Configure(target);
         ViewModel.RequestClose += OnRequestClose;
     }
 

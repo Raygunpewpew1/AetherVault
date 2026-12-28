@@ -16,7 +16,11 @@ namespace AetherVault.ViewModels;
 /// </summary>
 public partial class SearchViewModel : BaseViewModel, ISearchFilterTarget
 {
-    private readonly CardManager _cardManager;
+    private readonly ICatalogLifecycleService _catalog;
+    private readonly ICardSearchService _cardSearch;
+    private readonly ICollectionService _collection;
+    private readonly IPriceService _prices;
+    private readonly ImageDownloadService _images;
     private readonly IGridPriceLoadService _gridPriceLoadService;
     private readonly ISearchFiltersOpener _filtersOpener;
     private CancellationTokenSource? _searchDebounceCts;
@@ -167,30 +171,41 @@ public partial class SearchViewModel : BaseViewModel, ISearchFilterTarget
     /// <summary>Raised when a search finishes.</summary>
     public event Action? SearchCompleted;
 
-    public SearchViewModel(CardManager cardManager, IGridPriceLoadService gridPriceLoadService, ISearchFiltersOpener filtersOpener)
+    public SearchViewModel(
+        ICatalogLifecycleService catalog,
+        ICardSearchService cardSearch,
+        ICollectionService collection,
+        IPriceService prices,
+        ImageDownloadService images,
+        IGridPriceLoadService gridPriceLoadService,
+        ISearchFiltersOpener filtersOpener)
     {
-        _cardManager = cardManager;
+        _catalog = catalog;
+        _cardSearch = cardSearch;
+        _collection = collection;
+        _prices = prices;
+        _images = images;
         _gridPriceLoadService = gridPriceLoadService;
         _filtersOpener = filtersOpener;
 
-        _cardManager.OnProgress += (msg, pct) =>
+        _catalog.OnProgress += (msg, pct) =>
         {
             MainThread.BeginInvokeOnMainThread(() => StatusMessage = msg);
         };
-        _cardManager.OnPriceSyncProgress += (msg, pct) =>
+        _prices.OnPriceSyncProgress += (msg, pct) =>
         {
             MainThread.BeginInvokeOnMainThread(() =>
             {
                 IsImportingPrices = pct < 100;
             });
         };
-        _cardManager.OnDatabaseReady += () =>
+        _catalog.OnDatabaseReady += () =>
         {
             MainThread.BeginInvokeOnMainThread(() => StatusMessage = UserMessages.DatabaseReady);
         };
-        _cardManager.MtgDatabaseReplacing += OnMtgDatabaseReplacing;
-        _cardManager.MtgDatabaseReplaced += OnMtgDatabaseReplaced;
-        _cardManager.OnPricesUpdated += () =>
+        _catalog.MtgDatabaseReplacing += OnMtgDatabaseReplacing;
+        _catalog.MtgDatabaseReplaced += OnMtgDatabaseReplaced;
+        _prices.OnPricesUpdated += () =>
         {
             MainThread.BeginInvokeOnMainThread(() =>
             {
@@ -355,7 +370,7 @@ public partial class SearchViewModel : BaseViewModel, ISearchFilterTarget
     [RelayCommand]
     private async Task GoToFiltersAsync()
     {
-        await _filtersOpener.OpenAsync(this, _cardManager);
+        await _filtersOpener.OpenAsync(this);
     }
 
     public async Task ApplyFiltersAndSearchAsync(SearchOptions options)
@@ -407,7 +422,7 @@ public partial class SearchViewModel : BaseViewModel, ISearchFilterTarget
             return;
         }
 
-        if (!await _cardManager.EnsureInitializedAsync())
+        if (!await _catalog.EnsureInitializedAsync())
         {
             if (!silent)
                 StatusMessage = UserMessages.DatabaseNotFound;
@@ -423,7 +438,7 @@ public partial class SearchViewModel : BaseViewModel, ISearchFilterTarget
 
         try
         {
-            var list = await _cardManager.GetSetsBrowseAsync();
+            var list = await _cardSearch.GetSetsBrowseAsync();
             _setsBrowseCache = [.. list];
             ApplySetListFilter();
             if (!silent)
@@ -478,7 +493,7 @@ public partial class SearchViewModel : BaseViewModel, ISearchFilterTarget
         SetsListIsEmpty = FilteredSets.Count == 0;
     }
 
-    /// <summary>Runs the search: builds query via MTGSearchHelper, executes via CardManager, then updates the grid.</summary>
+    /// <summary>Runs the search: builds query via MTGSearchHelper, executes via card search, then updates the grid.</summary>
     public async Task PerformSearchAsync(SearchOptions? options = null)
     {
         if (IsBusy) return;
@@ -493,13 +508,13 @@ public partial class SearchViewModel : BaseViewModel, ISearchFilterTarget
             }
         }
 
-        if (!await _cardManager.EnsureInitializedAsync())
+        if (!await _catalog.EnsureInitializedAsync())
         {
             StatusMessage = UserMessages.DatabaseNotFound;
             return;
         }
 
-        await _cardManager.InitializePricesAsync();
+        await _prices.InitializePricesAsync();
 
         IsBusy = true;
         IsEmpty = false;
@@ -519,12 +534,12 @@ public partial class SearchViewModel : BaseViewModel, ISearchFilterTarget
 
         try
         {
-            var helper = _cardManager.CreateSearchHelper();
+            var helper = _cardSearch.CreateSearchHelper();
             helper.SearchCards(CurrentOptions.IncludeTokens);
             SearchOptionsApplier.Apply(helper, CurrentOptions);
             helper.OrderBy("c.name").Limit(PageSize).Offset(0);
 
-            var (results, totalCount) = await Task.Run(() => _cardManager.ExecuteSearchWithResultTotalAsync(helper), searchToken);
+            var (results, totalCount) = await Task.Run(() => _cardSearch.ExecuteSearchWithResultTotalAsync(helper), searchToken);
             if (searchToken.IsCancellationRequested)
                 return;
 
@@ -534,7 +549,7 @@ public partial class SearchViewModel : BaseViewModel, ISearchFilterTarget
             IsEmpty = TotalResults == 0;
             HasExecutedSearch = true;
             _grid?.SetCards(results);
-            _cardManager.ImageService.CancelPendingDownloads();
+            _images.CancelPendingDownloads();
 
             StatusMessage = UserMessages.FoundCards(TotalResults);
             RecordRecentPlainSearchIfApplicable();
@@ -569,7 +584,7 @@ public partial class SearchViewModel : BaseViewModel, ISearchFilterTarget
     {
         try
         {
-            return await _cardManager.GetCardDetailsAsync(uuid);
+            return await _cardSearch.GetCardDetailsAsync(uuid);
         }
         catch
         {
@@ -581,7 +596,7 @@ public partial class SearchViewModel : BaseViewModel, ISearchFilterTarget
     {
         try
         {
-            return await _cardManager.GetQuantityAsync(uuid);
+            return await _collection.GetQuantityAsync(uuid);
         }
         catch
         {
@@ -593,7 +608,7 @@ public partial class SearchViewModel : BaseViewModel, ISearchFilterTarget
     {
         try
         {
-            await _cardManager.UpdateCardQuantityAsync(uuid, quantity, isFoil, isEtched);
+            await _collection.UpdateCardQuantityAsync(uuid, quantity, isFoil, isEtched);
         }
         catch (Exception ex)
         {
@@ -615,14 +630,14 @@ public partial class SearchViewModel : BaseViewModel, ISearchFilterTarget
             if (searchToken.IsCancellationRequested)
                 return;
 
-            var pageHelper = _cardManager.CreateSearchHelper();
+            var pageHelper = _cardSearch.CreateSearchHelper();
             pageHelper.SearchCards(CurrentOptions.IncludeTokens);
             SearchOptionsApplier.Apply(pageHelper, CurrentOptions);
             pageHelper.OrderBy("c.name")
                 .Limit(PageSize)
                 .Offset((_currentPage - 1) * PageSize);
 
-            var results = await _cardManager.ExecuteSearchAsync(pageHelper);
+            var results = await _cardSearch.ExecuteSearchAsync(pageHelper);
 
             if (searchToken.IsCancellationRequested)
                 return;

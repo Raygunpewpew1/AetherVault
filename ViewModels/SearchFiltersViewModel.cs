@@ -10,12 +10,12 @@ namespace AetherVault.ViewModels;
 
 /// <summary>
 /// ViewModel for the Search Filters modal. Holds all filter state and builds SearchOptions.
-/// Configure with target and CardManager via <see cref="Configure"/> before use.
+/// Configure with target via <see cref="Configure"/> before use.
 /// </summary>
 public partial class SearchFiltersViewModel : BaseViewModel
 {
+    private readonly ICardSearchService _cardSearch;
     private ISearchFilterTarget? _target;
-    private CardManager? _cardManager;
 
     private static readonly string[] ColorCodes = ["W", "U", "B", "R", "G", "C"];
     private static readonly SetInfo AnySet = new("", "Any set");
@@ -44,8 +44,9 @@ public partial class SearchFiltersViewModel : BaseViewModel
     /// <summary>Raised when Apply or Cancel is used so the host can close the modal.</summary>
     public event Action? RequestClose;
 
-    public SearchFiltersViewModel()
+    public SearchFiltersViewModel(ICardSearchService cardSearch)
     {
+        _cardSearch = cardSearch;
         var formatList = new List<string> { "Any Format" };
         foreach (DeckFormat fmt in Enum.GetValues<DeckFormat>())
             formatList.Add(fmt.ToDisplayName());
@@ -201,10 +202,9 @@ public partial class SearchFiltersViewModel : BaseViewModel
     public string FiltersSummaryText => SearchFiltersSummaryBuilder.Build(BuildSearchOptions());
 
     /// <summary>Call before showing the page. Loads sets and applies current options from the target.</summary>
-    public void Configure(ISearchFilterTarget target, CardManager cardManager)
+    public void Configure(ISearchFilterTarget target)
     {
         _target = target;
-        _cardManager = cardManager;
         LoadFromOptions(target.CurrentOptions);
         RefreshNameQueryPreviewFromTarget();
         _ = LoadSetsAsync();
@@ -397,10 +397,10 @@ public partial class SearchFiltersViewModel : BaseViewModel
 
     public async Task LoadSetsAsync()
     {
-        if (_cardManager == null || _target == null) return;
+        if (_target == null) return;
         try
         {
-            var sets = await _cardManager.GetAllSetsAsync();
+            var sets = await _cardSearch.GetAllSetsAsync();
             var buffer = new List<SetInfo>(sets.Count + 1) { AnySet };
             buffer.AddRange(sets);
             var currentSet = _target.CurrentOptions.SetFilter;

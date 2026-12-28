@@ -32,7 +32,11 @@ public record LegalityItem(string Format, LegalityStatus Status)
 public partial class CardDetailViewModel : BaseViewModel
 {
     private int _imageLoadGeneration;
-    private readonly CardManager _cardManager;
+    private readonly ICatalogLifecycleService _catalog;
+    private readonly ICardSearchService _cardSearch;
+    private readonly ICollectionService _collection;
+    private readonly IPriceService _prices;
+    private readonly ImageDownloadService _images;
     private readonly CardGalleryContext _galleryContext;
     private readonly DeckSynergyNavigationContext _deckSynergyNavigationContext;
     private readonly ICardImageSaveService _cardImageSave;
@@ -176,20 +180,28 @@ public partial class CardDetailViewModel : BaseViewModel
     public event Action<string>? AddedToCollection;
 
     public CardDetailViewModel(
-        CardManager cardManager,
+        ICatalogLifecycleService catalog,
+        ICardSearchService cardSearch,
+        ICollectionService collection,
+        IPriceService prices,
+        ImageDownloadService images,
         CardGalleryContext galleryContext,
         DeckSynergyNavigationContext deckSynergyNavigationContext,
         ICardImageSaveService cardImageSave,
         IToastService toast,
         IOtherPrintingsOpener otherPrintingsOpener)
     {
-        _cardManager = cardManager;
+        _catalog = catalog;
+        _cardSearch = cardSearch;
+        _collection = collection;
+        _prices = prices;
+        _images = images;
         _galleryContext = galleryContext;
         _deckSynergyNavigationContext = deckSynergyNavigationContext;
         _cardImageSave = cardImageSave;
         _toast = toast;
         _otherPrintingsOpener = otherPrintingsOpener;
-        _cardManager.OnPricesUpdated += HandlePricesUpdated;
+        _prices.OnPricesUpdated += HandlePricesUpdated;
     }
 
     private void HandlePricesUpdated()
@@ -216,7 +228,7 @@ public partial class CardDetailViewModel : BaseViewModel
     public void Cleanup()
     {
         Interlocked.Increment(ref _imageLoadGeneration);
-        _cardManager.OnPricesUpdated -= HandlePricesUpdated;
+        _prices.OnPricesUpdated -= HandlePricesUpdated;
         CardImage = null;
     }
 
@@ -224,7 +236,7 @@ public partial class CardDetailViewModel : BaseViewModel
     {
         try
         {
-            return await _cardManager.GetQuantityAsync(Card.Uuid);
+            return await _collection.GetQuantityAsync(Card.Uuid);
         }
         catch
         {
@@ -234,7 +246,7 @@ public partial class CardDetailViewModel : BaseViewModel
 
     public async Task LoadCardAsync(string uuid)
     {
-        if (!await _cardManager.EnsureInitializedAsync()) return;
+        if (!await _catalog.EnsureInitializedAsync()) return;
 
         IsBusy = true;
         var loadSucceeded = false;
@@ -246,11 +258,11 @@ public partial class CardDetailViewModel : BaseViewModel
             CardImageLoadFailed = false;
 
             // Load full card with rulings
-            var mainCard = await _cardManager.GetCardWithRulingsAsync(uuid);
+            var mainCard = await _cardSearch.GetCardWithRulingsAsync(uuid);
             Card = mainCard;
 
             // Load faces
-            var package = await _cardManager.GetFullCardPackageAsync(uuid);
+            var package = await _cardSearch.GetFullCardPackageAsync(uuid);
             if (package.Length > 0)
             {
                 // MELD CARD FILTER: Only show current card + meld result (not the other piece)
@@ -295,7 +307,7 @@ public partial class CardDetailViewModel : BaseViewModel
             // Faces setter already notifies CurrentFace via NotifyPropertyChangedFor
 
             // Check collection status
-            IsInCollection = await _cardManager.IsInCollectionAsync(uuid);
+            IsInCollection = await _collection.IsInCollectionAsync(uuid);
 
             // Load image
             await LoadCardImageAsync();
@@ -407,7 +419,7 @@ public partial class CardDetailViewModel : BaseViewModel
 
         try
         {
-            var rows = await _cardManager.GetOtherPrintingsAsync(oracleId, currentUuid);
+            var rows = await _cardSearch.GetOtherPrintingsAsync(oracleId, currentUuid);
             var all = rows.Count > 0 ? rows.ToList() : [];
             var strip = OtherPrintingDisplay.BuildStrip(all);
 
@@ -505,7 +517,7 @@ public partial class CardDetailViewModel : BaseViewModel
         var expectedId = currentFace.ScryfallId;
         var generation = Interlocked.Increment(ref _imageLoadGeneration);
 
-        var cached = await _cardManager.GetCachedCardImageAsync(expectedId, MtgConstants.ImageSizeNormal, faceParam);
+        var cached = await _images.GetCachedImageAsync(expectedId, MtgConstants.ImageSizeNormal, faceParam);
         if (cached != null)
         {
             if (!IsImageLoadCurrent(generation, expectedId, faceParam))
@@ -522,7 +534,7 @@ public partial class CardDetailViewModel : BaseViewModel
         CardImageLoadFailed = false;
         if (!awaitRemoteDownload)
         {
-            _cardManager.DownloadCardImageAsync(expectedId, (image, success) =>
+            _images.DownloadImageAsync(expectedId, (image, success) =>
             {
                 MainThread.BeginInvokeOnMainThread(() =>
                     ApplyDownloadedImage(generation, expectedId, faceParam, image, success));
@@ -531,7 +543,7 @@ public partial class CardDetailViewModel : BaseViewModel
         }
 
         var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _cardManager.DownloadCardImageAsync(expectedId, (image, success) =>
+        _images.DownloadImageAsync(expectedId, (image, success) =>
         {
             MainThread.BeginInvokeOnMainThread(() =>
             {
@@ -555,11 +567,11 @@ public partial class CardDetailViewModel : BaseViewModel
         if (string.IsNullOrEmpty(scryfallId)) return null;
 
         var faceParam = GetCurrentImageFaceParam();
-        var cached = await _cardManager.GetCachedCardImageAsync(scryfallId, MtgConstants.ImageSizeLarge, faceParam);
+        var cached = await _images.GetCachedImageAsync(scryfallId, MtgConstants.ImageSizeLarge, faceParam);
         if (cached != null) return cached;
 
         var tcs = new TaskCompletionSource<SKImage?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _cardManager.DownloadCardImageAsync(scryfallId, (image, success) =>
+        _images.DownloadImageAsync(scryfallId, (image, success) =>
         {
             if (!success) image?.Dispose();
             tcs.TrySetResult(success ? image : null);
@@ -616,7 +628,7 @@ public partial class CardDetailViewModel : BaseViewModel
             return;
         }
 
-        var (found, prices) = await _cardManager.GetCardPricesAsync(Card.Uuid);
+        var (found, prices) = await _prices.GetCardPricesAsync(Card.Uuid);
         if (!found) { PriceDisplay = ""; PriceData = CardPriceData.Empty; IsPriceVisible = false; return; }
 
         PriceData = prices;
@@ -727,7 +739,7 @@ public partial class CardDetailViewModel : BaseViewModel
         try
         {
             var faceParam = GetCurrentImageFaceParam();
-            var bytes = await _cardManager.DownloadCardImageBytesAsync(
+            var bytes = await _images.DownloadImageBytesDirectAsync(
                 currentFace.ScryfallId,
                 MtgConstants.ImageSizePng,
                 faceParam);
@@ -807,7 +819,7 @@ public partial class CardDetailViewModel : BaseViewModel
     [RelayCommand]
     private async Task AddToCollection(int quantity)
     {
-        await _cardManager.AddCardToCollectionAsync(Card.Uuid, quantity);
+        await _collection.AddCardToCollectionAsync(Card.Uuid, quantity);
         IsInCollection = true;
         AddedToCollection?.Invoke(Card.Uuid);
         _ = LoadOtherPrintingsAsync(Card.Uuid);
@@ -815,7 +827,7 @@ public partial class CardDetailViewModel : BaseViewModel
 
     public async Task AddToCollectionWithFinishAsync(int quantity, bool isFoil, bool isEtched)
     {
-        await _cardManager.UpdateCardQuantityAsync(Card.Uuid, quantity, isFoil, isEtched);
+        await _collection.UpdateCardQuantityAsync(Card.Uuid, quantity, isFoil, isEtched);
         IsInCollection = quantity > 0;
         AddedToCollection?.Invoke(Card.Uuid);
         _ = LoadOtherPrintingsAsync(Card.Uuid);
@@ -824,7 +836,7 @@ public partial class CardDetailViewModel : BaseViewModel
     [RelayCommand]
     private async Task RemoveFromCollection()
     {
-        await _cardManager.RemoveCardFromCollectionAsync(Card.Uuid);
+        await _collection.RemoveCardFromCollectionAsync(Card.Uuid);
         IsInCollection = false;
         _ = LoadOtherPrintingsAsync(Card.Uuid);
     }

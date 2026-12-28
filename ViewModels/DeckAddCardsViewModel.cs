@@ -12,13 +12,15 @@ namespace AetherVault.ViewModels;
 
 /// <summary>Add-cards modal: search, browse chips, staging, and commander suggestions. Uses <see cref="DeckDetailViewModel"/> for deck state and reload.</summary>
 public partial class DeckAddCardsViewModel(
-    CardManager cardManager,
+    ICatalogLifecycleService catalog,
+    ICardSearchService cardSearch,
     DeckBuilderService deckService,
     IToastService toast,
     IGridPriceLoadService gridPriceLoadService,
     DeckBrowseListResultCache quickBrowseListCache) : ObservableObject
 {
-    private readonly CardManager _cardManager = cardManager;
+    private readonly ICatalogLifecycleService _catalog = catalog;
+    private readonly ICardSearchService _cardSearch = cardSearch;
     private readonly DeckBuilderService _deckService = deckService;
     private readonly IToastService _toast = toast;
     private readonly IGridPriceLoadService _gridPriceLoadService = gridPriceLoadService;
@@ -345,7 +347,7 @@ public partial class DeckAddCardsViewModel(
                 }
                 else
                 {
-                    cards = await _cardManager.SearchCardsWithOptionsAsync(
+                    cards = await _cardSearch.SearchCardsWithOptionsAsync(
                         structuredOptions,
                         namePart,
                         AddCardSearchOnlyCollection,
@@ -370,8 +372,8 @@ public partial class DeckAddCardsViewModel(
             else
             {
                 cards = AddCardSearchOnlyCollection
-                    ? await _cardManager.SearchInCollectionAsync(query, 50).ConfigureAwait(false)
-                    : await _cardManager.SearchCardsAsync(query, 50).ConfigureAwait(false);
+                    ? await _cardSearch.SearchInCollectionAsync(query, 50).ConfigureAwait(false)
+                    : await _cardSearch.SearchCardsAsync(query, 50).ConfigureAwait(false);
             }
 
             if (myGen != _addCardSearchGeneration) return;
@@ -433,10 +435,10 @@ public partial class DeckAddCardsViewModel(
         IReadOnlyDictionary<string, Card> cohesionMapSnap = _host.GetDeckCardMapSnapshotForSynergy();
         try
         {
-            await _cardManager.EnsureInitializedAsync().ConfigureAwait(false);
+            await _catalog.EnsureInitializedAsync().ConfigureAwait(false);
             var archetype = (CommanderArchetype)CommanderArchetypePickerIndex;
             var (stats, profile) = _host.BuildCohesionSnapshot();
-            var cards = await _cardManager.GetDeckSuggestionsAsync(
+            var cards = await _cardSearch.GetDeckSuggestionsAsync(
                 _host.Deck,
                 archetype,
                 commanderItem.Card,

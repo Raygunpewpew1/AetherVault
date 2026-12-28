@@ -87,7 +87,7 @@ public partial class App : Application
         base.OnResume();
         try
         {
-            _serviceProvider.GetRequiredService<CardManager>().NotifyAppResumedForPrices();
+            _serviceProvider.GetRequiredService<IPriceService>().NotifyAppResumedForPrices();
         }
         catch (Exception ex)
         {

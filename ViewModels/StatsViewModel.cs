@@ -12,7 +12,10 @@ namespace AetherVault.ViewModels;
 /// </summary>
 public partial class StatsViewModel : BaseViewModel
 {
-    private readonly CardManager _cardManager;
+    private readonly ICatalogLifecycleService _catalog;
+    private readonly ICollectionService _collection;
+    private readonly IPriceService _prices;
+    private readonly ImageDownloadService _images;
 
     /// <summary>True when stats need to be reloaded (e.g. collection was mutated since last load).</summary>
     public bool IsStatsStale { get; private set; } = true;
@@ -44,10 +47,17 @@ public partial class StatsViewModel : BaseViewModel
 
     public string StatsDisplay => Stats.ToString();
 
-    public StatsViewModel(CardManager cardManager)
+    public StatsViewModel(
+        ICatalogLifecycleService catalog,
+        ICollectionService collection,
+        IPriceService prices,
+        ImageDownloadService images)
     {
-        _cardManager = cardManager;
-        _cardManager.CollectionChanged += InvalidateStats;
+        _catalog = catalog;
+        _collection = collection;
+        _prices = prices;
+        _images = images;
+        _collection.CollectionChanged += InvalidateStats;
     }
 
     partial void OnStatsChanged(CollectionStats value) => ApplyDistributionCharts(value);
@@ -89,9 +99,9 @@ public partial class StatsViewModel : BaseViewModel
         StatusMessage = UserMessages.ClearingCache;
         try
         {
-            await _cardManager.ClearImageCacheAsync();
-            CacheStats = await _cardManager.GetImageCacheStatsAsync();
-            Storage.ImageCacheSize = _cardManager.ImageService.Cache.GetTotalCacheSize();
+            await _images.ClearCacheAsync();
+            CacheStats = await _images.GetCacheStatsAsync();
+            Storage.ImageCacheSize = _images.Cache.GetTotalCacheSize();
             OnPropertyChanged(nameof(Storage)); // notify UI about the total size update
             StatusMessage = UserMessages.CacheCleared;
         }
@@ -132,13 +142,13 @@ public partial class StatsViewModel : BaseViewModel
     {
         try
         {
-            if (!await _cardManager.EnsureInitializedAsync())
+            if (!await _catalog.EnsureInitializedAsync())
             {
                 MainThread.BeginInvokeOnMainThread(() => DatabaseStatus = "Database not connected");
                 return;
             }
 
-            var stats = await _cardManager.GetCollectionStatsAsync();
+            var stats = await _collection.GetCollectionStatsAsync();
 
             MainThread.BeginInvokeOnMainThread(() =>
             {
@@ -173,7 +183,7 @@ public partial class StatsViewModel : BaseViewModel
                 return;
             }
 
-            var total = await _cardManager.GetCollectionTotalValueAsync();
+            var total = await _prices.GetCollectionTotalValueAsync();
             MainThread.BeginInvokeOnMainThread(() =>
             {
                 var s = Stats;
@@ -192,11 +202,11 @@ public partial class StatsViewModel : BaseViewModel
     {
         try
         {
-            var cacheStats = await _cardManager.GetImageCacheStatsAsync();
+            var cacheStats = await _images.GetCacheStatsAsync();
             var mtgSize = GetFileSize(AppDataManager.GetMtgDatabasePath());
             var collSize = GetFileSize(AppDataManager.GetCollectionDatabasePath());
             var pricesSize = GetFileSize(AppDataManager.GetPricesDatabasePath());
-            var cacheSize = _cardManager.ImageService.Cache.GetTotalCacheSize();
+            var cacheSize = _images.Cache.GetTotalCacheSize();
 
             MainThread.BeginInvokeOnMainThread(() =>
             {

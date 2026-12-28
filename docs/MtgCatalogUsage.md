@@ -42,4 +42,4 @@ if (catalog.Prices is not null)
 
 ## What stays in the Android app
 
-The MAUI project still owns startup, downloads, collection storage, decks, and UI. `MauiProgram` registers `DatabaseManager`, the repositories, and `CardManager`. Those data types come from `AetherVault.Mtg`. `CardManager` stays in the MAUI app because it coordinates images, collection updates, and database replacement.
+The MAUI project still owns startup, downloads, collection storage, decks, and UI. `MauiProgram` registers `DatabaseManager`, the repositories, and the app services for catalog lifecycle, search, collection, and prices. Those data types come from `AetherVault.Mtg`. Catalog lifecycle stays in the MAUI app because it coordinates images, collection updates, and database replacement.

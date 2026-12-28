@@ -5,7 +5,7 @@ namespace AetherVault.Services;
 
 /// <summary>
 /// Opens the full-screen Search Filters page by resolving SearchFiltersPage from DI,
-/// initialising it with the caller's target and CardManager, then pushing it as a modal.
+/// initialising it with the caller's target, then pushing it as a modal.
 /// </summary>
 public sealed class SearchFiltersOpenerService : ISearchFiltersOpener
 {
@@ -16,10 +16,10 @@ public sealed class SearchFiltersOpenerService : ISearchFiltersOpener
         _serviceProvider = serviceProvider;
     }
 
-    public async Task OpenAsync(ISearchFilterTarget target, CardManager cardManager)
+    public async Task OpenAsync(ISearchFilterTarget target)
     {
         var page = _serviceProvider.GetRequiredService<SearchFiltersPage>();
-        page.Init(target, cardManager);
+        page.Init(target);
 
         var currentPage = Shell.Current?.Navigation?.ModalStack.LastOrDefault()
                           ?? Shell.Current?.CurrentPage

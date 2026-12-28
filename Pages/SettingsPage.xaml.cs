@@ -7,17 +7,19 @@ namespace AetherVault.Pages;
 public partial class SettingsPage : ContentPage
 {
     private readonly StatsViewModel _statsViewModel;
-    private readonly CardManager _cardManager;
+    private readonly ICatalogLifecycleService _catalog;
+    private readonly IPriceService _prices;
     private bool _initializingPricePicker;
     private bool _initializingPricePrefSwitches;
 
-    public SettingsPage(StatsViewModel statsViewModel, CardManager cardManager)
+    public SettingsPage(StatsViewModel statsViewModel, ICatalogLifecycleService catalog, IPriceService prices)
     {
         InitializeComponent();
         _statsViewModel = statsViewModel;
-        _cardManager = cardManager;
+        _catalog = catalog;
+        _prices = prices;
 
-        _cardManager.OnProgress += (msg, pct) =>
+        _catalog.OnProgress += (msg, pct) =>
         {
             if (DownloadProgress.IsVisible)
             {
@@ -29,7 +31,7 @@ public partial class SettingsPage : ContentPage
             }
         };
 
-        _cardManager.OnDatabaseReady += () =>
+        _catalog.OnDatabaseReady += () =>
         {
             MainThread.BeginInvokeOnMainThread(async () =>
             {
@@ -44,7 +46,7 @@ public partial class SettingsPage : ContentPage
             });
         };
 
-        _cardManager.OnDatabaseError += _ =>
+        _catalog.OnDatabaseError += _ =>
         {
             MainThread.BeginInvokeOnMainThread(() =>
             {
@@ -57,7 +59,7 @@ public partial class SettingsPage : ContentPage
             });
         };
 
-        _cardManager.OnDownloadCancelled += () =>
+        _catalog.OnDownloadCancelled += () =>
         {
             MainThread.BeginInvokeOnMainThread(() =>
             {
@@ -68,14 +70,14 @@ public partial class SettingsPage : ContentPage
             });
         };
 
-        _cardManager.OnPriceSyncProgress += (msg, pct) =>
+        _prices.OnPriceSyncProgress += (msg, pct) =>
             MainThread.BeginInvokeOnMainThread(() =>
             {
                 if (!PricePreferences.PricesDataEnabled || string.IsNullOrWhiteSpace(msg)) return;
                 ShowPriceStatus(pct is > 0 and < 100 ? $"{msg} ({pct}%)" : msg);
             });
 
-        _cardManager.OnPricesUpdated += () =>
+        _prices.OnPricesUpdated += () =>
             MainThread.BeginInvokeOnMainThread(() =>
             {
                 if (PricePreferences.PricesDataEnabled && PriceStatusLabel.IsVisible)
@@ -142,10 +144,10 @@ public partial class SettingsPage : ContentPage
             {
                 _initializingPricePrefSwitches = false;
             }
-            await _cardManager.DisablePricesSubsystemAsync();
+            await _prices.DisablePricesSubsystemAsync();
             ShowPriceStatus(UserMessages.PricesTurnedOff);
         }
-        else if (_cardManager.IsMtgDatabaseUpdating)
+        else if (_catalog.IsMtgDatabaseUpdating)
         {
             ShowPriceStatus(UserMessages.PricesWaitingForDatabase);
         }
@@ -154,8 +156,8 @@ public partial class SettingsPage : ContentPage
             ShowPriceStatus(UserMessages.PricesTurnedOn);
             try
             {
-                _cardManager.AllowPriceStartup();
-                await _cardManager.InitializePricesAsync();
+                _prices.AllowPriceStartup();
+                await _prices.InitializePricesAsync();
             }
             catch (Exception ex)
             {
@@ -225,7 +227,7 @@ public partial class SettingsPage : ContentPage
     private async Task OnAppearingAsync()
     {
 
-        if (_cardManager.DatabaseManager.IsConnected)
+        if (_catalog.DatabaseManager.IsConnected)
         {
             DbStatusLabel.Text = "Connected";
             DbStatusLabel.TextColor = Color.FromArgb("#4CAF50");
@@ -280,11 +282,11 @@ public partial class SettingsPage : ContentPage
         DownloadStatusLabel.IsVisible = true;
         CancelDownloadBtn.IsVisible = true;
 
-        _cardManager.DownloadDatabase();
+        _catalog.DownloadDatabase();
     }
 
     private void OnCancelDownloadClicked(object? sender, EventArgs e) =>
-        _cardManager.CancelDownload();
+        _catalog.CancelDownload();
 
     private void OnClearCacheClicked(object? sender, EventArgs e) =>
         SafeAsync.Run(OnClearCacheClickedAsync, "Settings.OnClearCacheClicked");

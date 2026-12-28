@@ -16,7 +16,10 @@ namespace AetherVault.ViewModels;
 /// </summary>
 public partial class CollectionViewModel : BaseViewModel, ISearchFilterTarget
 {
-    private readonly CardManager _cardManager;
+    private readonly ICatalogLifecycleService _catalog;
+    private readonly ICardSearchService _cardSearch;
+    private readonly ICollectionService _collection;
+    private readonly IPriceService _prices;
     private readonly ISearchFiltersOpener _filtersOpener;
     private readonly IGridPriceLoadService _gridPriceLoadService;
     private readonly CollectionImporter _importer;
@@ -175,14 +178,20 @@ public partial class CollectionViewModel : BaseViewModel, ISearchFilterTarget
     public IAsyncRelayCommand RecapturePriceBaselinesCommand { get; }
 
     public CollectionViewModel(
-        CardManager cardManager,
+        ICatalogLifecycleService catalog,
+        ICardSearchService cardSearch,
+        ICollectionService collection,
+        IPriceService prices,
         ISearchFiltersOpener filtersOpener,
         IGridPriceLoadService gridPriceLoadService,
         CollectionImporter importer,
         CollectionExporter exporter,
         IDialogService dialogService)
     {
-        _cardManager = cardManager;
+        _catalog = catalog;
+        _cardSearch = cardSearch;
+        _collection = collection;
+        _prices = prices;
         _filtersOpener = filtersOpener;
         _gridPriceLoadService = gridPriceLoadService;
         _importer = importer;
@@ -201,7 +210,7 @@ public partial class CollectionViewModel : BaseViewModel, ISearchFilterTarget
                 OnPropertyChanged(nameof(ShowStatusLine));
         };
 
-        _cardManager.OnPriceSyncProgress += (msg, pct) =>
+        _prices.OnPriceSyncProgress += (msg, pct) =>
         {
             MainThread.BeginInvokeOnMainThread(() =>
             {
@@ -209,10 +218,10 @@ public partial class CollectionViewModel : BaseViewModel, ISearchFilterTarget
             });
         };
 
-        _cardManager.OnPricesUpdated += OnCardManagerPricesUpdated;
+        _prices.OnPricesUpdated += OnCardManagerPricesUpdated;
         PricePreferences.PriceDisplayPreferencesChanged += OnPriceDisplayPreferencesChanged;
-        _cardManager.MtgDatabaseReplacing += OnMtgDatabaseReplacing;
-        _cardManager.MtgDatabaseReplaced += OnMtgDatabaseReplaced;
+        _catalog.MtgDatabaseReplacing += OnMtgDatabaseReplacing;
+        _catalog.MtgDatabaseReplaced += OnMtgDatabaseReplaced;
     }
 
     private void OnMtgDatabaseReplacing()
@@ -350,7 +359,7 @@ public partial class CollectionViewModel : BaseViewModel, ISearchFilterTarget
     /// <summary>Opens the shared filters page (same sheet as Search).</summary>
     private async Task OpenFiltersAsync()
     {
-        await _filtersOpener.OpenAsync(this, _cardManager);
+        await _filtersOpener.OpenAsync(this);
     }
 
     /// <summary>Clears name query and all advanced filters, then reapplies the grid.</summary>
@@ -438,7 +447,7 @@ public partial class CollectionViewModel : BaseViewModel, ISearchFilterTarget
             else
             {
                 if (token.IsCancellationRequested) return;
-                var cards = await _cardManager.SearchCardsWithOptionsAsync(
+                var cards = await _cardSearch.SearchCardsWithOptionsAsync(
                     merged,
                     nameContains: null,
                     inCollectionOnly: true,
@@ -587,7 +596,7 @@ public partial class CollectionViewModel : BaseViewModel, ISearchFilterTarget
             return p.Length == 0 ? "" : string.Join(',', p.Select(static v => v.ToString()));
         }
 
-        var version = _cardManager.CollectionVersion;
+        var version = _collection.CollectionVersion;
         var vendorKey = VendorKeyString();
         lock (_sortPriceLock)
         {
@@ -598,7 +607,7 @@ public partial class CollectionViewModel : BaseViewModel, ISearchFilterTarget
         await _sortPriceLoadGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            version = _cardManager.CollectionVersion;
+            version = _collection.CollectionVersion;
             vendorKey = VendorKeyString();
             lock (_sortPriceLock)
             {
@@ -607,7 +616,7 @@ public partial class CollectionViewModel : BaseViewModel, ISearchFilterTarget
             }
 
             var tempWarm = new Dictionary<string, CardPriceData>(StringComparer.Ordinal);
-            if (_cardManager.TryCopyWarmCollectionPricesIfCurrent(version, vendorKey, tempWarm))
+            if (_prices.TryCopyWarmCollectionPricesIfCurrent(version, vendorKey, tempWarm))
             {
                 lock (_sortPriceLock)
                 {
@@ -625,11 +634,11 @@ public partial class CollectionViewModel : BaseViewModel, ISearchFilterTarget
             for (var attempt = 0; attempt < 3 && !cancellationToken.IsCancellationRequested; attempt++)
             {
                 var epoch0 = Volatile.Read(ref _sortPriceInvalidationEpoch);
-                var v0 = _cardManager.CollectionVersion;
+                var v0 = _collection.CollectionVersion;
                 var vk0 = VendorKeyString();
-                var map = await _cardManager.GetCollectionCardPricesAsync().ConfigureAwait(false);
+                var map = await _prices.GetCollectionCardPricesAsync().ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested();
-                var v1 = _cardManager.CollectionVersion;
+                var v1 = _collection.CollectionVersion;
                 var vk1 = VendorKeyString();
                 if (v0 != v1 || vk0 != vk1) continue;
                 if (epoch0 != Volatile.Read(ref _sortPriceInvalidationEpoch)) continue;
@@ -682,7 +691,7 @@ public partial class CollectionViewModel : BaseViewModel, ISearchFilterTarget
 
         try
         {
-            var updated = await _cardManager.RecaptureAllCollectionPriceBaselinesAsync();
+            var updated = await _collection.RecaptureAllCollectionPriceBaselinesAsync();
             await LoadCollectionAsync();
             await MainThread.InvokeOnMainThreadAsync(() =>
             {
@@ -707,7 +716,7 @@ public partial class CollectionViewModel : BaseViewModel, ISearchFilterTarget
     {
         try
         {
-            return await _cardManager.GetCardDetailsAsync(uuid);
+            return await _cardSearch.GetCardDetailsAsync(uuid);
         }
         catch
         {
@@ -719,7 +728,7 @@ public partial class CollectionViewModel : BaseViewModel, ISearchFilterTarget
     {
         try
         {
-            return await _cardManager.GetQuantityAsync(uuid);
+            return await _collection.GetQuantityAsync(uuid);
         }
         catch
         {
@@ -731,7 +740,7 @@ public partial class CollectionViewModel : BaseViewModel, ISearchFilterTarget
     {
         try
         {
-            await _cardManager.UpdateCardQuantityAsync(uuid, quantity, isFoil, isEtched);
+            await _collection.UpdateCardQuantityAsync(uuid, quantity, isFoil, isEtched);
         }
         catch (Exception ex)
         {
@@ -748,7 +757,7 @@ public partial class CollectionViewModel : BaseViewModel, ISearchFilterTarget
             // The grid's in-memory state is already updated by ApplyInMemoryReorder;
             // read the current order and persist it directly.
             var uuids = _grid.GetAllUuids().ToList();
-            await _cardManager.ReorderCollectionAsync(uuids);
+            await _collection.ReorderCollectionAsync(uuids);
         }
         catch (Exception ex)
         {
@@ -760,14 +769,14 @@ public partial class CollectionViewModel : BaseViewModel, ISearchFilterTarget
     {
         if (IsBusy) return;
 
-        if (!await _cardManager.EnsureInitializedAsync())
+        if (!await _catalog.EnsureInitializedAsync())
         {
             MainThread.BeginInvokeOnMainThread(() => StatusMessage = UserMessages.DatabaseNotConnected);
             return;
         }
 
         // Ensure prices are initialized
-        await _cardManager.InitializePricesAsync();
+        await _prices.InitializePricesAsync();
 
         // Don't set IsCollectionEmpty = false here: when loading after a clear we have no data,
         // so we must keep the empty state visible until ApplyFilterAndSortAsync runs.
@@ -782,7 +791,7 @@ public partial class CollectionViewModel : BaseViewModel, ISearchFilterTarget
         {
             InvalidateSortUnitPriceCache();
 
-            _allItems = await Task.Run(() => _cardManager.GetCollectionAsync());
+            _allItems = await Task.Run(() => _collection.GetCollectionAsync());
             Logger.LogStuff($"[CollectionUI] LoadCollectionAsync: loaded _allItems.Count={_allItems.Length}", LogLevel.Debug);
 
             await ApplyFilterAndSortAsync();
@@ -790,7 +799,7 @@ public partial class CollectionViewModel : BaseViewModel, ISearchFilterTarget
             // Mark the current collection version as loaded so future tab switches can
             // skip reloading until we detect another mutation.
             _hasLoadedOnce = true;
-            _lastLoadedCollectionVersion = _cardManager.CollectionVersion;
+            _lastLoadedCollectionVersion = _collection.CollectionVersion;
 
             var isEmptyNow = IsCollectionEmpty;
             Logger.LogStuff($"[CollectionUI] LoadCollectionAsync: after ApplyFilterAndSort, IsCollectionEmpty={isEmptyNow}, willInvokeCollectionLoaded={!isEmptyNow}", LogLevel.Debug);
@@ -820,7 +829,7 @@ public partial class CollectionViewModel : BaseViewModel, ISearchFilterTarget
     /// </summary>
     public async Task EnsureCollectionLoadedAsync()
     {
-        var currentVersion = _cardManager.CollectionVersion;
+        var currentVersion = _collection.CollectionVersion;
 
         if (!_hasLoadedOnce)
         {
@@ -836,13 +845,13 @@ public partial class CollectionViewModel : BaseViewModel, ISearchFilterTarget
 
     public async Task AddCardAsync(string uuid, int quantity = 1)
     {
-        await _cardManager.AddCardToCollectionAsync(uuid, quantity);
+        await _collection.AddCardToCollectionAsync(uuid, quantity);
         await LoadCollectionAsync();
     }
 
     public async Task RemoveCardAsync(string uuid)
     {
-        await _cardManager.RemoveCardFromCollectionAsync(uuid);
+        await _collection.RemoveCardFromCollectionAsync(uuid);
         await LoadCollectionAsync();
     }
 
@@ -851,7 +860,7 @@ public partial class CollectionViewModel : BaseViewModel, ISearchFilterTarget
     /// </summary>
     public async Task ClearCollectionAsync()
     {
-        await _cardManager.ClearCollectionAsync();
+        await _collection.ClearCollectionAsync();
         await LoadCollectionAsync();
     }
 
@@ -931,7 +940,7 @@ public partial class CollectionViewModel : BaseViewModel, ISearchFilterTarget
     {
         try
         {
-            if (!await _cardManager.EnsureInitializedAsync())
+            if (!await _catalog.EnsureInitializedAsync())
                 return;
 
             if (_allItems.Length == 0)

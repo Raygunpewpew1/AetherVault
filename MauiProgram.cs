@@ -63,7 +63,12 @@ public static class MauiProgram
         builder.Services.AddSingleton<ITokenRepository, TokenRepository>();
         builder.Services.AddSingleton<ICollectionRepository, CollectionRepository>();
         builder.Services.AddSingleton<IDeckRepository, DeckRepository>();
-        builder.Services.AddSingleton<CardManager>();
+        builder.Services.AddSingleton<CatalogUpdateGate>();
+        builder.Services.AddSingleton<CollectionVersionTracker>();
+        builder.Services.AddSingleton<IPriceService, PriceService>();
+        builder.Services.AddSingleton<ICollectionService, CollectionService>();
+        builder.Services.AddSingleton<ICardSearchService, CardSearchService>();
+        builder.Services.AddSingleton<ICatalogLifecycleService, CatalogLifecycleService>();
         builder.Services.AddSingleton<DeckValidator>();
         builder.Services.AddSingleton<DeckBuilderService>();
         builder.Services.AddSingleton<FileImageCache>(sp =>

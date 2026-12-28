@@ -8,15 +8,13 @@ namespace AetherVault.Pages;
 public partial class CardSearchPickerPage : ContentPage
 {
     private readonly CardSearchPickerViewModel _viewModel;
-    private readonly CardManager _cardManager;
     private readonly ISearchFiltersOpener _filtersOpener;
     private TaskCompletionSource<Card?> _tcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    public CardSearchPickerPage(CardSearchPickerViewModel viewModel, CardManager cardManager, ISearchFiltersOpener filtersOpener)
+    public CardSearchPickerPage(CardSearchPickerViewModel viewModel, ISearchFiltersOpener filtersOpener)
     {
         InitializeComponent();
         _viewModel = viewModel;
-        _cardManager = cardManager;
         _filtersOpener = filtersOpener;
         BindingContext = _viewModel;
 
@@ -36,7 +34,7 @@ public partial class CardSearchPickerPage : ContentPage
     }
 
     private void OnFiltersTapped(object? sender, EventArgs e) =>
-        SafeAsync.Run(() => _filtersOpener.OpenAsync(_viewModel, _cardManager), "CardSearchPicker.OnFiltersTapped");
+        SafeAsync.Run(() => _filtersOpener.OpenAsync(_viewModel), "CardSearchPicker.OnFiltersTapped");
 
     protected override void OnAppearing()
     {

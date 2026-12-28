@@ -4,7 +4,7 @@ namespace AetherVault.Tests;
 
 /// <summary>
 /// Vendor key string shape must stay aligned with <c>CollectionViewModel</c> sort cache and
-/// <c>CardManager</c> warm prefetch (<see cref="PriceDisplayHelper.GetVendorPriority"/> order).
+/// <c>PriceService</c> warm prefetch (<see cref="PriceDisplayHelper.GetVendorPriority"/> order).
 /// </summary>
 public class CollectionPriceVendorKeyTests
 {

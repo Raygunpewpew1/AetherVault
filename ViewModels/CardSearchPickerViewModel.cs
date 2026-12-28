@@ -11,7 +11,7 @@ namespace AetherVault.ViewModels;
 
 public partial class CardSearchPickerViewModel : BaseViewModel, ISearchFilterTarget
 {
-    private readonly CardManager _cardManager;
+    private readonly ICardSearchService _cardSearch;
     private Card[] _allCards = [];
     private CancellationTokenSource? _searchCts;
     private int _searchGeneration;
@@ -39,9 +39,9 @@ public partial class CardSearchPickerViewModel : BaseViewModel, ISearchFilterTar
 
     public event Action<Card>? CardSelected;
 
-    public CardSearchPickerViewModel(CardManager cardManager)
+    public CardSearchPickerViewModel(ICardSearchService cardSearch)
     {
-        _cardManager = cardManager;
+        _cardSearch = cardSearch;
     }
 
     public async Task ApplyFiltersAndSearchAsync(SearchOptions options)
@@ -198,7 +198,7 @@ public partial class CardSearchPickerViewModel : BaseViewModel, ISearchFilterTar
                     FinishesFilter = [.. CurrentOptions.FinishesFilter]
                 };
 
-                var helper = _cardManager.CreateSearchHelper();
+                var helper = _cardSearch.CreateSearchHelper();
                 if (SearchCollectionOnly)
                     helper.SearchMyCollection();
                 else
@@ -206,11 +206,11 @@ public partial class CardSearchPickerViewModel : BaseViewModel, ISearchFilterTar
                 SearchOptionsApplier.Apply(helper, options);
                 helper.OrderBy("c.name").Limit(100);
 
-                _allCards = await _cardManager.ExecuteSearchAsync(helper);
+                _allCards = await _cardSearch.ExecuteSearchAsync(helper);
             }
             else
             {
-                var helper = _cardManager.CreateSearchHelper();
+                var helper = _cardSearch.CreateSearchHelper();
                 if (SearchCollectionOnly)
                     helper.SearchMyCollection();
                 else
@@ -220,7 +220,7 @@ public partial class CardSearchPickerViewModel : BaseViewModel, ISearchFilterTar
                 options.NameFilter = query;
                 SearchOptionsApplier.Apply(helper, options);
                 helper.OrderBy("c.name").Limit(100);
-                _allCards = await _cardManager.ExecuteSearchAsync(helper);
+                _allCards = await _cardSearch.ExecuteSearchAsync(helper);
             }
 
             if (myGen != _searchGeneration) return;
@@ -253,7 +253,7 @@ public partial class CardSearchPickerViewModel : BaseViewModel, ISearchFilterTar
     {
         try
         {
-            return await _cardManager.GetCardDetailsAsync(uuid);
+            return await _cardSearch.GetCardDetailsAsync(uuid);
         }
         catch
         {

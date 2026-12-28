@@ -7,11 +7,11 @@ namespace AetherVault.Services;
 /// </summary>
 public sealed class GridPriceLoadService : IGridPriceLoadService
 {
-    private readonly CardManager _cardManager;
+    private readonly IPriceService _priceService;
 
-    public GridPriceLoadService(CardManager cardManager)
+    public GridPriceLoadService(IPriceService priceService)
     {
-        _cardManager = cardManager;
+        _priceService = priceService;
     }
 
     /// <inheritdoc />
@@ -33,7 +33,7 @@ public sealed class GridPriceLoadService : IGridPriceLoadService
 
             if (uuids.Count == 0) return;
 
-            var pricesMap = await _cardManager.GetCardPricesBulkAsync(uuids);
+            var pricesMap = await _priceService.GetCardPricesBulkAsync(uuids);
             if (pricesMap.Count > 0)
             {
                 MainThread.BeginInvokeOnMainThread(() =>

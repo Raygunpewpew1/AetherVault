@@ -7,7 +7,7 @@ using System.Diagnostics;
 namespace AetherVault.ViewModels;
 
 /// <summary>
-/// ViewModel for the initial loading/splash screen. Runs CardManager.InitializeAsync (download DB if needed, connect),
+/// ViewModel for the initial loading/splash screen. Runs catalog initialize (download DB if needed, connect),
 /// shows progress and tips, then navigates to AppShell when ready. Retry command restarts the download if it failed.
 /// </summary>
 public partial class LoadingViewModel : BaseViewModel
@@ -27,7 +27,8 @@ public partial class LoadingViewModel : BaseViewModel
     /// <summary>DB connect faster than this is treated as a warm launch for animation trimming.</summary>
     private static readonly TimeSpan FastConnectThreshold = TimeSpan.FromMilliseconds(300);
 
-    private readonly CardManager _cardManager;
+    private readonly ICatalogLifecycleService _catalog;
+    private readonly IPriceService _prices;
     private readonly IServiceProvider _serviceProvider;
     private readonly IDialogService _dialogService;
     private CancellationTokenSource? _tipCts;
@@ -65,9 +66,14 @@ public partial class LoadingViewModel : BaseViewModel
     [ObservableProperty]
     public partial bool ShowRetry { get; set; }
 
-    public LoadingViewModel(CardManager cardManager, IServiceProvider serviceProvider, IDialogService dialogService)
+    public LoadingViewModel(
+        ICatalogLifecycleService catalog,
+        IPriceService prices,
+        IServiceProvider serviceProvider,
+        IDialogService dialogService)
     {
-        _cardManager = cardManager;
+        _catalog = catalog;
+        _prices = prices;
         _serviceProvider = serviceProvider;
         _dialogService = dialogService;
     }
@@ -94,13 +100,13 @@ public partial class LoadingViewModel : BaseViewModel
         // still in progress on the previous instance. Without this guard both instances would
         // race: the second waits on _downloadLock, then after the first finishes connecting it
         // downloads again and calls File.Delete on the file that the first just opened — crash.
-        if (!_cardManager.TryBeginStartup())
+        if (!_catalog.TryBeginStartup())
         {
             Logger.LogStuff(
                 "LoadingViewModel.InitAsync: startup already in progress; waiting for peer then syncing navigation.",
                 LogLevel.Warning);
-            await _cardManager.WaitForStartupReleasedAsync().ConfigureAwait(false);
-            if (_cardManager.DatabaseManager.IsConnected)
+            await _catalog.WaitForStartupReleasedAsync().ConfigureAwait(false);
+            if (_catalog.DatabaseManager.IsConnected)
                 await MainThread.InvokeOnMainThreadAsync(SwitchToShellWithToastOverlay);
             return;
         }
@@ -111,7 +117,7 @@ public partial class LoadingViewModel : BaseViewModel
         {
             // If the DB is already connected (e.g. back-stack recreation after a successful
             // init), navigate straight to the shell — no re-initialization needed.
-            if (_cardManager.DatabaseManager.IsConnected)
+            if (_catalog.DatabaseManager.IsConnected)
             {
                 LogStartupPhase("already_connected");
                 // Await the shell swap so EndStartup() does not run first and so failures surface
@@ -129,10 +135,10 @@ public partial class LoadingViewModel : BaseViewModel
 
             // Ensure disconnected before checking/downloading to avoid locks.
             // Unlikely to be connected at this point, but safe practice.
-            if (_cardManager.DatabaseManager.IsConnected)
+            if (_catalog.DatabaseManager.IsConnected)
             {
-                await _cardManager.PrepareForMtgDatabaseReplacementAsync();
-                await _cardManager.DisconnectAsync();
+                await _catalog.PrepareForMtgDatabaseReplacementAsync();
+                await _catalog.DisconnectAsync();
             }
 
             // Run file/DB I/O on thread pool to avoid blocking the main thread and causing ANR.
@@ -184,7 +190,7 @@ public partial class LoadingViewModel : BaseViewModel
             // On the success path, SwitchToShellWithToastOverlay() has been enqueued on the
             // main thread dispatch queue; any subsequent VM instance will see IsConnected==true
             // and navigate to the already-shown shell.
-            _cardManager.EndStartup();
+            _catalog.EndStartup();
         }
     }
 
@@ -239,13 +245,13 @@ public partial class LoadingViewModel : BaseViewModel
 
             // Stop singleton grids/queries and the price DB before disconnect so file handles
             // are released and ConnectionLock can drain safely.
-            await _cardManager.PrepareForMtgDatabaseReplacementAsync();
+            await _catalog.PrepareForMtgDatabaseReplacementAsync();
 
             // Disconnect so ExtractDatabase can replace the file; keep the existing DB on disk until
             // DownloadDatabaseAsync succeeds (atomic swap). Pending flag forces InitAsync to download
             // even though MtgDatabaseExists — without deleting first, download failure still offers
             // "use existing database" in StartDownloadAsync.
-            await _cardManager.DisconnectAsync();
+            await _catalog.DisconnectAsync();
             AppDataManager.RequestPendingMtgDatabaseDownload();
 
             // Navigate back to the loading screen — its OnAppearing will kick off the download flow.
@@ -273,8 +279,8 @@ public partial class LoadingViewModel : BaseViewModel
             Logger.LogStuff(ex.StackTrace ?? "", LogLevel.Error);
             try
             {
-                if (!_cardManager.DatabaseManager.IsConnected)
-                    await _cardManager.InitializeAsync();
+                if (!_catalog.DatabaseManager.IsConnected)
+                    await _catalog.InitializeAsync();
             }
             catch (Exception reconnectEx)
             {
@@ -407,7 +413,7 @@ public partial class LoadingViewModel : BaseViewModel
         StopTipLoop();
 
         var connectSw = Stopwatch.StartNew();
-        bool connected = await _cardManager.InitializeAsync();
+        bool connected = await _catalog.InitializeAsync();
         connectSw.Stop();
         LogStartupPhase("db_connect");
 
@@ -448,15 +454,15 @@ public partial class LoadingViewModel : BaseViewModel
     /// </summary>
     private async Task StartPricesIfEnabledAsync()
     {
-        _cardManager.AllowPriceStartup();
+        _prices.AllowPriceStartup();
         if (!PricePreferences.PricesDataEnabled)
             return;
 
         try
         {
-            await _cardManager.InitializePricesAsync();
+            await _prices.InitializePricesAsync();
             if (PricePreferences.CollectionPriceDisplayEnabled)
-                await _cardManager.WarmCollectionPriceCachesAsync();
+                await _prices.WarmCollectionPriceCachesAsync();
         }
         catch (Exception ex)
         {
@@ -491,7 +497,7 @@ public partial class LoadingViewModel : BaseViewModel
             {
                 try
                 {
-                    await _cardManager.WarmCollectionPriceCachesAsync();
+                    await _prices.WarmCollectionPriceCachesAsync();
                     LogStartupPhase("price_warmup");
                 }
                 catch (Exception ex)
