@@ -469,15 +469,15 @@
 
                             <Border Style="{StaticResource CardStyle}"
                                     IsVisible="{Binding HasKeywordHelp}">
-                                <uranium:ExpanderView>
+                                <uranium:ExpanderView x:Name="KeywordHelpExpander">
                                     <uranium:ExpanderView.Header>
                                         <Label Style="{StaticResource SectionTitle}"
                                                Text="Keyword reminders" />
                                     </uranium:ExpanderView.Header>
                                     <VerticalStackLayout Spacing="0">
-                                        <VerticalStackLayout Spacing="10"
-                                                             Padding="0,10,0,0"
-                                                             BindableLayout.ItemsSource="{Binding KeywordHelpRows}">
+                                        <VerticalStackLayout x:Name="KeywordHelpItems"
+                                                             Spacing="10"
+                                                             Padding="0,10,0,0">
                                             <BindableLayout.ItemTemplate>
                                                 <DataTemplate x:DataType="viewmodels:KeywordHelpRow">
                                                     <VerticalStackLayout Spacing="2">
@@ -485,10 +485,13 @@
                                                                FontSize="14"
                                                                FontAttributes="Bold"
                                                                TextColor="{StaticResource TextPrimary}" />
-                                                        <Label Text="{Binding Summary}"
-                                                               FontSize="13"
-                                                               TextColor="{StaticResource TextSecondary}"
-                                                               LineBreakMode="WordWrap" />
+                                                        <controls:CardTextView CardText="{Binding Summary}"
+                                                                               TextSize="13"
+                                                                               SymbolSize="14"
+                                                                               TextColor="{StaticResource TextSecondary}"
+                                                                               KeywordColor="{StaticResource TextSecondary}"
+                                                                               BackgroundColor="Transparent"
+                                                                               HorizontalOptions="Fill" />
                                                     </VerticalStackLayout>
                                                 </DataTemplate>
                                             </BindableLayout.ItemTemplate>

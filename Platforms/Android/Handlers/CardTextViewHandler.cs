@@ -1,6 +1,8 @@
 using AetherVault.Controls;
 using AetherVault.Services;
+using Android.Content.Res;
 using Android.Graphics;
+using Android.Graphics.Drawables;
 using Android.Text;
 using Android.Text.Style;
 using Android.Widget;
@@ -27,6 +29,11 @@ public class CardTextViewHandler : ViewHandler<CardTextView, TextView>
 
     private static Regex? _keywordRegex;
     private static readonly HashSet<string> Keywords = new(DefaultKeywords, StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, int> ResourceIdCache = new(StringComparer.Ordinal);
+
+    private string? _appliedText;
+    private Microsoft.Maui.Graphics.Color? _appliedKeywordColor;
+    private double _appliedSymbolSize = double.NaN;
 
     public static IPropertyMapper<CardTextView, CardTextViewHandler> Mapper =
         new PropertyMapper<CardTextView, CardTextViewHandler>(ViewHandler.ViewMapper)
@@ -78,6 +85,17 @@ public class CardTextViewHandler : ViewHandler<CardTextView, TextView>
         if (string.IsNullOrEmpty(view.CardText))
         {
             handler.PlatformView.TextFormatted = null;
+            handler._appliedText = view.CardText;
+            handler._appliedKeywordColor = view.KeywordColor;
+            handler._appliedSymbolSize = view.SymbolSize;
+            view.InvalidateMeasure();
+            return;
+        }
+
+        if (handler._appliedText == view.CardText
+            && Equals(handler._appliedKeywordColor, view.KeywordColor)
+            && handler._appliedSymbolSize == view.SymbolSize)
+        {
             return;
         }
 
@@ -94,23 +112,14 @@ public class CardTextViewHandler : ViewHandler<CardTextView, TextView>
             }
 
             string symbol = match.Groups[1].Value;
-            string resourceName = "mana_" + symbol.Replace("/", "_").ToLowerInvariant();
+            string resourceName = GetManaResourceName(symbol);
 
-            // Get Drawable
-            int resId = 0;
-            try
-            {
-                resId = resources.GetIdentifier(resourceName, "drawable", context.PackageName);
-            }
-            catch (Exception ex)
-            {
-                Logger.LogStuff($"GetIdentifier for mana symbol '{resourceName}' failed: {ex.Message}", LogLevel.Debug);
-            }
+            int resId = ResolveDrawableId(resources, context.PackageName, resourceName);
 
             bool added = false;
             if (resId != 0)
             {
-                var drawable = context.GetDrawable(resId);
+                Drawable? drawable = context.GetDrawable(resId)?.Mutate();
                 if (drawable != null)
                 {
                     // Convert SymbolSize (DIP) to pixels
@@ -142,6 +151,45 @@ public class CardTextViewHandler : ViewHandler<CardTextView, TextView>
         }
 
         handler.PlatformView.TextFormatted = ssb;
+        handler._appliedText = view.CardText;
+        handler._appliedKeywordColor = view.KeywordColor;
+        handler._appliedSymbolSize = view.SymbolSize;
+        view.InvalidateMeasure();
+    }
+
+    /// <summary>
+    /// Maps a brace symbol to the Android drawable name. {½} and {∞} do not match
+    /// their icon filenames after the default lowercase transform.
+    /// </summary>
+    private static string GetManaResourceName(string symbol)
+    {
+        if (symbol == "½")
+            return "mana_half";
+        if (symbol == "∞")
+            return "mana_inf";
+        return "mana_" + symbol.Replace("/", "_").ToLowerInvariant();
+    }
+
+    private static int ResolveDrawableId(
+        Resources resources,
+        string? packageName,
+        string resourceName)
+    {
+        if (ResourceIdCache.TryGetValue(resourceName, out int cached))
+            return cached;
+
+        int resId = 0;
+        try
+        {
+            resId = resources.GetIdentifier(resourceName, "drawable", packageName);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogStuff($"GetIdentifier for mana symbol '{resourceName}' failed: {ex.Message}", LogLevel.Debug);
+        }
+
+        ResourceIdCache[resourceName] = resId;
+        return resId;
     }
 
     private static void AppendTextWithKeywords(SpannableStringBuilder ssb, string text, Microsoft.Maui.Graphics.Color keywordColor)

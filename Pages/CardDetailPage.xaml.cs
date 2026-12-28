@@ -36,6 +36,7 @@ public partial class CardDetailPage : ContentPage
         BindingContext = _viewModel;
 
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+        KeywordHelpExpander.PropertyChanged += OnKeywordHelpExpanderPropertyChanged;
 
         // Wire cross-platform swipe navigation via SwipeGestureContainer wrapper.
         // Left swipe = next card; Right swipe = previous card.
@@ -46,6 +47,7 @@ public partial class CardDetailPage : ContentPage
         Unloaded += (s, e) =>
         {
             SetSvgCache.SymbolsUpdated -= OnSetSymbolsUpdated;
+            KeywordHelpExpander.PropertyChanged -= OnKeywordHelpExpanderPropertyChanged;
             _viewModel.Cleanup();
         };
         //   _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
@@ -137,6 +139,30 @@ public partial class CardDetailPage : ContentPage
                 CardImageView.InvalidateSurface();
             });
         }
+        else if (e.PropertyName == nameof(CardDetailViewModel.KeywordHelpRows)
+                 || e.PropertyName == nameof(CardDetailViewModel.HasKeywordHelp))
+        {
+            MainThread.BeginInvokeOnMainThread(SyncKeywordHelpItems);
+        }
+    }
+
+    private void OnKeywordHelpExpanderPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(UraniumUI.Controls.ExpanderView.IsExpanded))
+            SyncKeywordHelpItems();
+    }
+
+    /// <summary>
+    /// Keyword reminder rows use CardTextView so mana/tap symbols render as icons.
+    /// BindableLayout creates every row up front, so keep the list empty until the
+    /// expander is opened. Collapsed Labels were cheap; collapsed CardTextViews are not.
+    /// </summary>
+    private void SyncKeywordHelpItems()
+    {
+        if (KeywordHelpExpander.IsExpanded && _viewModel.HasKeywordHelp)
+            BindableLayout.SetItemsSource(KeywordHelpItems, _viewModel.KeywordHelpRows);
+        else
+            BindableLayout.SetItemsSource(KeywordHelpItems, Array.Empty<KeywordHelpRow>());
     }
 
     private void OnCardImagePaint(object? sender, SKPaintSurfaceEventArgs e)
