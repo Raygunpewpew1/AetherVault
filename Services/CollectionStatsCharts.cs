@@ -9,17 +9,17 @@ namespace AetherVault.Services;
 /// </summary>
 public static class CollectionStatsCharts
 {
-    private static readonly SKColor CommonColor = SKColor.Parse("#C0C0C0");
-    private static readonly SKColor UncommonColor = SKColor.Parse("#B0C4DE");
-    private static readonly SKColor RareColor = SKColor.Parse("#FFD700");
-    private static readonly SKColor MythicColor = SKColor.Parse("#FF8C00");
+    private static readonly SKColor CommonColor = SKColor.Parse("#C7D2E8");
+    private static readonly SKColor UncommonColor = SKColor.Parse("#9FC4FF");
+    private static readonly SKColor RareColor = SKColor.Parse("#FFD166");
+    private static readonly SKColor MythicColor = SKColor.Parse("#FF9A5C");
 
-    private static readonly SKColor CreatureColor = SKColor.Parse("#03DAC5");
-    private static readonly SKColor SpellColor = SKColor.Parse("#6200EE");
-    private static readonly SKColor LandColor = SKColor.Parse("#4CAF50");
+    private static readonly SKColor CreatureColor = SKColor.Parse("#52E3FF");
+    private static readonly SKColor SpellColor = SKColor.Parse("#A78BFA");
+    private static readonly SKColor LandColor = SKColor.Parse("#4ADE80");
 
-    private static readonly SKColor CaptionText = SKColor.Parse("#A0A0A0");
-    private static readonly SKColor ValueText = SKColor.Parse("#F0F0F0");
+    private static readonly SKColor CaptionText = SKColor.Parse("#98A6D4");
+    private static readonly SKColor ValueText = SKColor.Parse("#EEF3FF");
 
     /// <summary>Returns false when there are no cards to chart.</summary>
     public static bool TryCreateDistributionCharts(CollectionStats stats, out DonutChart? rarityChart, out DonutChart? typeChart)

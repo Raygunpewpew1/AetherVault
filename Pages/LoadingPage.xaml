@@ -20,7 +20,7 @@
                     Margin="0,0,0,24"
                     Opacity="0">
                 <Border.Shadow>
-                    <Shadow Brush="{StaticResource Primary}" Offset="0,0" Radius="20" Opacity="0.15" />
+                    <Shadow Brush="{StaticResource Primary}" Offset="0,0" Radius="24" Opacity="0.35" />
                 </Border.Shadow>
                 <Label Text="A"
                        FontFamily="SerifFontBold"

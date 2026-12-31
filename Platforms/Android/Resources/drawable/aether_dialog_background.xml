@@ -5,7 +5,8 @@
        android:insetTop="80dp"
        android:insetBottom="80dp">
     <shape android:shape="rectangle">
-        <solid android:color="#2A2A2A" />
+        <solid android:color="#161D3F" />
+        <stroke android:width="1dp" android:color="#2A3560" />
         <corners android:radius="24dp" />
     </shape>
 </inset>

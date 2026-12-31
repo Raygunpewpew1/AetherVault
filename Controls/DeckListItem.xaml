@@ -18,7 +18,7 @@
                     WidthRequest="48"
                     HeightRequest="68"
                     StrokeShape="RoundRectangle 6"
-                    Stroke="{StaticResource CardBackground}"
+                    Stroke="{StaticResource PanelStroke}"
                     StrokeThickness="1"
                     BackgroundColor="{StaticResource CardBackground}"
                     VerticalOptions="Center">
@@ -28,7 +28,7 @@
                                                IsVisible="{Binding HasPreviewImage}"
                                                HorizontalOptions="Fill"
                                                VerticalOptions="Fill" />
-                    <controls:TintedIcon Glyph="{x:Static icons:Icons.Decks}" Size="20" TintColor="#555560" HorizontalOptions="Center" VerticalOptions="Center" IsVisible="{Binding HasPreviewImage, Converter={StaticResource InvertedBool}}" />
+                    <controls:TintedIcon Glyph="{x:Static icons:Icons.Decks}" Size="20" TintColor="{StaticResource IconMuted}" HorizontalOptions="Center" VerticalOptions="Center" IsVisible="{Binding HasPreviewImage, Converter={StaticResource InvertedBool}}" />
                 </Grid>
             </Border>
 

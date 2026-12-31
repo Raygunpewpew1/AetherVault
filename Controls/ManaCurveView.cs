@@ -27,17 +27,17 @@ public class ManaCurveView : SKCanvasView
     // CMC 0=gray, 1=plains, 2=island, 3=swamp(lightened), 4=mountain, 5=forest, 6+=accent
     private static readonly SKColor[] BarColors =
     [
-        new SKColor(0x88, 0x88, 0x88), // 0 – colorless
-        new SKColor(0xF0, 0xE8, 0xD0), // 1 – white/plains
-        new SKColor(0x14, 0x79, 0xCD), // 2 – blue/island
-        new SKColor(0x7B, 0x6E, 0xC8), // 3 – black/swamp (lightened purple)
-        new SKColor(0xD3, 0x20, 0x2A), // 4 – red/mountain
-        new SKColor(0x00, 0x73, 0x33), // 5 – green/forest
-        new SKColor(0x03, 0xDA, 0xC5), // 6 – multicolor accent
-        new SKColor(0x03, 0xDA, 0xC5), // 7
-        new SKColor(0x03, 0xDA, 0xC5), // 8
-        new SKColor(0x03, 0xDA, 0xC5), // 9
-        new SKColor(0x03, 0xDA, 0xC5), // 10+
+        new SKColor(0x6F, 0x7C, 0xA8), // 0 — colorless
+        new SKColor(0xF0, 0xE8, 0xD0), // 1 — white/plains
+        new SKColor(0x14, 0x79, 0xCD), // 2 — blue/island
+        new SKColor(0x7B, 0x6E, 0xC8), // 3 — black/swamp (lightened purple)
+        new SKColor(0xD3, 0x20, 0x2A), // 4 — red/mountain
+        new SKColor(0x00, 0x73, 0x33), // 5 — green/forest
+        new SKColor(0x52, 0xE3, 0xFF), // 6 — multicolor accent
+        new SKColor(0x52, 0xE3, 0xFF), // 7
+        new SKColor(0x52, 0xE3, 0xFF), // 8
+        new SKColor(0x52, 0xE3, 0xFF), // 9
+        new SKColor(0x52, 0xE3, 0xFF), // 10+
     ];
 
     protected override void OnPaintSurface(SKPaintSurfaceEventArgs e)
@@ -62,9 +62,9 @@ public class ManaCurveView : SKCanvasView
 
         using var barPaint = new SKPaint { IsAntialias = true };
         using var labelFont = new SKFont(SKTypeface.Default, Math.Max(8f, h * 0.13f));
-        using var labelPaint = new SKPaint { IsAntialias = true, Color = new SKColor(0x99, 0x99, 0x99) };
+        using var labelPaint = new SKPaint { IsAntialias = true, Color = new SKColor(0x98, 0xA6, 0xD4) };
         using var countFont = new SKFont(SKTypeface.Default, Math.Max(7f, h * 0.11f));
-        using var countPaint = new SKPaint { IsAntialias = true, Color = SKColors.White };
+        using var countPaint = new SKPaint { IsAntialias = true, Color = new SKColor(0xEE, 0xF3, 0xFF) };
 
         for (int i = 0; i < slotCount; i++)
         {

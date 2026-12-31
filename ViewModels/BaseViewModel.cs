@@ -29,8 +29,8 @@ public abstract partial class BaseViewModel : ObservableObject
     public partial bool StatusIsError { get; set; }
 
     public Color StatusTextColor => StatusIsError
-        ? Color.FromArgb("#F44336")
-        : Color.FromArgb("#888888");
+        ? Palette.ErrorColor
+        : Palette.TextSecondary;
 
     public string StatusDisplayText => StatusIsError ? $"⚠ {StatusMessage}" : StatusMessage;
 

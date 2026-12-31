@@ -131,7 +131,7 @@
                     </ProgressBar>
 
                     <!-- Validation chip -->
-                    <Border BackgroundColor="#33FFB74D"
+                    <Border BackgroundColor="{StaticResource WarningTint}"
                             StrokeThickness="0"
                             StrokeShape="RoundRectangle 12"
                             Padding="10,5"
@@ -143,12 +143,12 @@
                         <HorizontalStackLayout Spacing="6">
                             <controls:TintedIcon Glyph="{x:Static icons:Icons.Warning}"
                                                  Size="12"
-                                                 TintColor="#FFB74D"
+                                                 TintColor="{StaticResource RestrictedYellow}"
                                                  VerticalOptions="Center" />
                             <Label Text="{x:Static constants:UserMessages.ValidationDetailsButton}"
                                    FontSize="12"
                                    FontAttributes="Bold"
-                                   TextColor="#FFB74D"
+                                   TextColor="{StaticResource RestrictedYellow}"
                                    VerticalOptions="Center" />
                         </HorizontalStackLayout>
                     </Border>
@@ -290,7 +290,7 @@
                             Aspect="AspectFit"
                             SemanticProperties.Description="Increase selected by 1">
                         <ImageButton.Behaviors>
-                            <toolkit:IconTintColorBehavior TintColor="Black" />
+                            <toolkit:IconTintColorBehavior TintColor="{StaticResource OnPrimary}" />
                         </ImageButton.Behaviors>
                     </ImageButton>
                     <Button Text="{OnIdiom Phone='Main', Default='To Main'}"
@@ -309,12 +309,12 @@
                             Padding="8"
                             WidthRequest="40"
                             HeightRequest="36"
-                            BackgroundColor="#B00020"
+                            BackgroundColor="{StaticResource BannedRed}"
                             Source="{x:Static icons:Icons.Delete}"
                             Aspect="AspectFit"
                             SemanticProperties.Description="Remove selected">
                         <ImageButton.Behaviors>
-                            <toolkit:IconTintColorBehavior TintColor="White" />
+                            <toolkit:IconTintColorBehavior TintColor="{StaticResource OnPrimary}" />
                         </ImageButton.Behaviors>
                     </ImageButton>
                     <ImageButton Command="{Binding ToggleSelectionModeCommand}"
@@ -326,7 +326,7 @@
                             Aspect="AspectFit"
                             SemanticProperties.Description="Exit selection mode">
                         <ImageButton.Behaviors>
-                            <toolkit:IconTintColorBehavior TintColor="White" />
+                            <toolkit:IconTintColorBehavior TintColor="{StaticResource OnPrimary}" />
                         </ImageButton.Behaviors>
                     </ImageButton>
                 </HorizontalStackLayout>

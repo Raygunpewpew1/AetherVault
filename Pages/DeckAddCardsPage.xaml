@@ -70,7 +70,7 @@
                                 Padding="12,8"
                                 CornerRadius="16"
                                 BackgroundColor="{StaticResource Accent}"
-                                TextColor="Black"
+                                TextColor="{StaticResource OnPrimary}"
                                 ImageSource="{x:Static icons:Icons.AutoAwesome}" />
                         <Button Text="{Binding StrategyChipText}"
                                 Clicked="OnStrategyChipClicked"

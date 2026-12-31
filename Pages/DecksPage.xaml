@@ -41,6 +41,8 @@
                                  HeightRequest="44"
                                  Padding="8"
                                  CornerRadius="10"
+                                 BorderWidth="1"
+                                 BorderColor="Transparent"
                                  Source="{x:Static icons:Icons.List}"
                                  BackgroundColor="{StaticResource CardBackground}"
                                  Aspect="AspectFit"
@@ -52,7 +54,8 @@
                             <DataTrigger TargetType="ImageButton"
                                          Binding="{Binding IsDeckHubLayoutList}"
                                          Value="True">
-                                <Setter Property="BackgroundColor" Value="{StaticResource Accent}" />
+                                <Setter Property="BackgroundColor" Value="{StaticResource FilterChipSelectedFill}" />
+                                <Setter Property="BorderColor" Value="{StaticResource Primary}" />
                             </DataTrigger>
                         </ImageButton.Triggers>
                     </ImageButton>
@@ -61,6 +64,8 @@
                                  HeightRequest="44"
                                  Padding="8"
                                  CornerRadius="10"
+                                 BorderWidth="1"
+                                 BorderColor="Transparent"
                                  Source="{x:Static icons:Icons.Grid}"
                                  BackgroundColor="{StaticResource CardBackground}"
                                  Aspect="AspectFit"
@@ -72,7 +77,8 @@
                             <DataTrigger TargetType="ImageButton"
                                          Binding="{Binding IsDeckHubLayoutTiles}"
                                          Value="True">
-                                <Setter Property="BackgroundColor" Value="{StaticResource Accent}" />
+                                <Setter Property="BackgroundColor" Value="{StaticResource FilterChipSelectedFill}" />
+                                <Setter Property="BorderColor" Value="{StaticResource Primary}" />
                             </DataTrigger>
                         </ImageButton.Triggers>
                     </ImageButton>
@@ -139,7 +145,7 @@
                     <DataTemplate x:DataType="models:DeckEntity">
                         <controls:DeckHubTileView Padding="0"
                                                   StrokeShape="RoundRectangle 14"
-                                                  Stroke="{StaticResource CardBackground}"
+                                                  Stroke="{StaticResource PanelStroke}"
                                                   StrokeThickness="1"
                                                   BackgroundColor="{StaticResource Surface}">
                             <Grid>
@@ -152,11 +158,11 @@
                                                                VerticalOptions="Fill" />
                                 </Grid>
                                 <Grid IsVisible="{Binding HasPreviewImage, Converter={StaticResource InvertedBool}}">
-                                    <Border BackgroundColor="#2C2C36"
+                                    <Border BackgroundColor="{StaticResource CardBackground}"
                                             StrokeThickness="0" />
                                     <controls:TintedIcon Glyph="{x:Static icons:Icons.Decks}"
                                                          Size="36"
-                                                         TintColor="#555560"
+                                                         TintColor="{StaticResource IconMuted}"
                                                          HorizontalOptions="Center"
                                                          VerticalOptions="Center"
                                                          InputTransparent="True" />
@@ -207,16 +213,16 @@
                                             <Label.FormattedText>
                                                 <FormattedString>
                                                     <Span Text="{Binding FormatDisplay}"
-                                                          TextColor="#EEEEEE"
+                                                          TextColor="{StaticResource TextPrimary}"
                                                           FontSize="12" />
                                                     <Span Text=" · "
-                                                          TextColor="#AAAAAA"
+                                                          TextColor="{StaticResource TextSecondary}"
                                                           FontSize="12" />
                                                     <Span Text="{Binding CardCount}"
-                                                          TextColor="#CCCCCC"
+                                                          TextColor="{StaticResource TextPrimary}"
                                                           FontSize="12" />
                                                     <Span Text=" cards"
-                                                          TextColor="#CCCCCC"
+                                                          TextColor="{StaticResource TextSecondary}"
                                                           FontSize="12" />
                                                 </FormattedString>
                                             </Label.FormattedText>

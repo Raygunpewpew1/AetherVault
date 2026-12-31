@@ -47,7 +47,7 @@
                                         <DataTrigger TargetType="controls:TintedIcon"
                                                      Binding="{Binding IsReady}"
                                                      Value="True">
-                                            <Setter Property="TintColor" Value="Black" />
+                                            <Setter Property="TintColor" Value="{StaticResource OnPrimary}" />
                                         </DataTrigger>
                                     </controls:TintedIcon.Triggers>
                                 </controls:TintedIcon>
@@ -60,7 +60,7 @@
                                         <DataTrigger TargetType="Label"
                                                      Binding="{Binding IsReady}"
                                                      Value="True">
-                                            <Setter Property="TextColor" Value="Black" />
+                                            <Setter Property="TextColor" Value="{StaticResource OnPrimary}" />
                                         </DataTrigger>
                                     </Label.Triggers>
                                 </Label>
@@ -124,7 +124,7 @@
                                 <DataTrigger TargetType="Grid"
                                              Binding="{Binding IsSelected}"
                                              Value="True">
-                                    <Setter Property="BackgroundColor" Value="#1F03DAC5" />
+                                    <Setter Property="BackgroundColor" Value="{StaticResource PrimaryTint}" />
                                 </DataTrigger>
                             </Grid.Triggers>
                             <Grid ColumnDefinitions="Auto,*,Auto"
@@ -190,7 +190,7 @@
                                             <DataTrigger TargetType="Label"
                                                          Binding="{Binding IsOverCollection}"
                                                          Value="True">
-                                                <Setter Property="TextColor" Value="#FFB74D" />
+                                                <Setter Property="TextColor" Value="{StaticResource RestrictedYellow}" />
                                             </DataTrigger>
                                         </Label.Triggers>
                                     </Label>
@@ -244,7 +244,7 @@
                                     </Border>
 
                                     <!-- Commander badge instead of stepper -->
-                                    <Border BackgroundColor="#2603DAC5"
+                                    <Border BackgroundColor="{StaticResource PrimaryTint}"
                                             StrokeThickness="0"
                                             StrokeShape="RoundRectangle 18"
                                             WidthRequest="36"
@@ -310,7 +310,7 @@
                 <Button Text="{x:Static constants:UserMessages.DeckDetailFabAddCards}"
                         Command="{Binding RequestAddCardsModalCommand}"
                         BackgroundColor="{StaticResource Accent}"
-                        TextColor="Black"
+                        TextColor="{StaticResource OnPrimary}"
                         FontAttributes="Bold"
                         FontSize="14"
                         CornerRadius="12"
