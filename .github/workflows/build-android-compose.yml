@@ -1,0 +1,27 @@
+name: Build Android Compose APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "android/**"
+      - ".github/workflows/build-android-compose.yml"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Assemble debug APK
+        run: ./gradlew :app:assembleDebug :catalog:test :domain:test --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AetherVault-compose-apk
+          path: android/app/build/outputs/apk/debug/*.apk
