@@ -63,8 +63,8 @@ public class DeckManaPipStripView : SKCanvasView
 
         using var paint = new SKPaint { IsAntialias = true };
         using var font = new SKFont(SKTypeface.Default, Math.Max(8f, h * 0.2f));
-        using var letterPaint = new SKPaint { IsAntialias = true, Color = new SKColor(0xBB, 0xBB, 0xBB) };
-        using var countPaint = new SKPaint { IsAntialias = true, Color = SKColors.White };
+        using var letterPaint = new SKPaint { IsAntialias = true, Color = new SKColor(0x98, 0xA6, 0xD4) };
+        using var countPaint = new SKPaint { IsAntialias = true, Color = new SKColor(0xEE, 0xF3, 0xFF) };
 
         ReadOnlySpan<char> wubrg = "WUBRG";
         for (int i = 0; i < ManaCostPipAnalyzer.SlotCount; i++)

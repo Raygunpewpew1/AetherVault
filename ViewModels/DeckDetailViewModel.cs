@@ -206,8 +206,8 @@ public partial class DeckDetailViewModel(
     public bool IsCardsTab => SelectedSectionIndex == 0;
     public bool IsInsightsTab => SelectedSectionIndex == 1;
 
-    private static readonly Color TabSelectedColor = Color.FromArgb("#03DAC5");
-    private static readonly Color TabUnselectedColor = Color.FromArgb("#888888");
+    private static readonly Color TabSelectedColor = Palette.Primary;
+    private static readonly Color TabUnselectedColor = Palette.TextSecondary;
 
     private Color GetTabColor(int index) => SelectedSectionIndex == index ? TabSelectedColor : TabUnselectedColor;
     private FontAttributes GetTabFont(int index) => SelectedSectionIndex == index ? FontAttributes.Bold : FontAttributes.None;

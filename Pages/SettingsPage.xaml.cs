@@ -36,7 +36,7 @@ public partial class SettingsPage : ContentPage
             MainThread.BeginInvokeOnMainThread(async () =>
             {
                 DbStatusLabel.Text = "Connected";
-                DbStatusLabel.TextColor = Color.FromArgb("#4CAF50");
+                DbStatusLabel.TextColor = Palette.LegalGreen;
                 DownloadProgress.IsVisible = false;
                 DownloadStatusLabel.Text = "Download complete!";
                 CancelDownloadBtn.IsVisible = false;
@@ -51,7 +51,7 @@ public partial class SettingsPage : ContentPage
             MainThread.BeginInvokeOnMainThread(() =>
             {
                 DbStatusLabel.Text = "Download failed";
-                DbStatusLabel.TextColor = Color.FromArgb("#F44336");
+                DbStatusLabel.TextColor = Palette.BannedRed;
                 ForceDbUpdateBtn.IsVisible = true;
                 DownloadProgress.IsVisible = false;
                 DownloadStatusLabel.Text = "Download failed. Please try again.";
@@ -230,17 +230,17 @@ public partial class SettingsPage : ContentPage
         if (_catalog.DatabaseManager.IsConnected)
         {
             DbStatusLabel.Text = "Connected";
-            DbStatusLabel.TextColor = Color.FromArgb("#4CAF50");
+            DbStatusLabel.TextColor = Palette.LegalGreen;
         }
         else if (!AppDataManager.MtgDatabaseExists())
         {
             DbStatusLabel.Text = "Database not downloaded";
-            DbStatusLabel.TextColor = Color.FromArgb("#F44336");
+            DbStatusLabel.TextColor = Palette.BannedRed;
         }
         else
         {
             DbStatusLabel.Text = "Database exists but not connected";
-            DbStatusLabel.TextColor = Color.FromArgb("#FFC107");
+            DbStatusLabel.TextColor = Palette.RestrictedYellow;
         }
 
         if (!DownloadProgress.IsVisible)

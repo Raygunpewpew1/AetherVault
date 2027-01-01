@@ -47,7 +47,7 @@
                     Text="Import"
                     Clicked="OnImportClicked"
                     BackgroundColor="{StaticResource Accent}"
-                    TextColor="Black"
+                    TextColor="{StaticResource OnPrimary}"
                     FontAttributes="Bold"
                     CornerRadius="12"
                     HeightRequest="48" />

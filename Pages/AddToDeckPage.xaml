@@ -44,7 +44,7 @@
                         <Button Text="Create deck"
                                 Clicked="OnCreateDeckClicked"
                                 BackgroundColor="{StaticResource Accent}"
-                                TextColor="Black"
+                                TextColor="{StaticResource OnPrimary}"
                                 FontAttributes="Bold"
                                 HeightRequest="48"
                                 CornerRadius="12"
@@ -134,7 +134,7 @@
                     FontSize="16"
                     FontAttributes="Bold"
                     BackgroundColor="{StaticResource Accent}"
-                    TextColor="Black"
+                    TextColor="{StaticResource OnPrimary}"
                     CornerRadius="12"
                     StyleClass="FilledButton" />
         </Grid>

@@ -86,12 +86,12 @@ public static class DeckRowStripBrushes
     private static Color StripColorForWubrgLetter(char letter) =>
         char.ToUpperInvariant(letter) switch
         {
-            'W' => Color.FromArgb("#3D3528"),
-            'U' => Color.FromArgb("#0D2E4F"),
-            'B' => Color.FromArgb("#1D1528"),
-            'R' => Color.FromArgb("#4F0D0D"),
-            'G' => Color.FromArgb("#0D351D"),
-            _ => Color.FromArgb("#2A2A33")
+            'W' => Color.FromArgb("#383B5E"),
+            'U' => Color.FromArgb("#0D2F5C"),
+            'B' => Color.FromArgb("#241A3D"),
+            'R' => Color.FromArgb("#4C1D32"),
+            'G' => Color.FromArgb("#0F362E"),
+            _ => Color.FromArgb("#1A2145")
         };
 
     private static Color AverageColors(Color a, Color b) =>
@@ -105,7 +105,7 @@ public static class DeckRowStripBrushes
     {
         if (GetStripBackgroundBrushFromIdentity(colorIdentity) is SolidColorBrush scb)
             return scb.Color;
-        return Color.FromArgb("#2A2A33");
+        return Color.FromArgb("#1A2145");
     }
 
     public static Brush GetStripBackgroundBrushFromIdentity(string colorIdentity)
@@ -159,9 +159,9 @@ public static class DeckRowStripBrushes
     private static Color ResolveColorForKey(string key)
     {
         if (string.IsNullOrEmpty(key) || key is "0" or "  ")
-            return Color.FromArgb("#2A2A33");
+            return Color.FromArgb("#1A2145");
         if (key == "M")
-            return Color.FromArgb("#3B2C0A");
+            return Color.FromArgb("#3E2F12");
         if (key.Length == 1 && key[0] is 'W' or 'U' or 'B' or 'R' or 'G')
             return StripColorForWubrgLetter(key[0]);
         if (key.Length == 2
@@ -171,6 +171,6 @@ public static class DeckRowStripBrushes
             return AverageColors(StripColorForWubrgLetter(key[0]), StripColorForWubrgLetter(key[1]));
         }
 
-        return Color.FromArgb("#2A2A33");
+        return Color.FromArgb("#1A2145");
     }
 }

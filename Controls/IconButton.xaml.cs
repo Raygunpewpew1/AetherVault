@@ -1,4 +1,5 @@
 using System.Windows.Input;
+using AetherVault.Core;
 
 namespace AetherVault.Controls;
 
@@ -94,8 +95,8 @@ public partial class IconButton : ContentView
 
     private void UpdateTint()
     {
-        Color idle = Colors.White;
-        Color primary = Colors.Teal;
+        Color idle = Palette.TextPrimary;
+        Color primary = Palette.Primary;
         if (Application.Current?.Resources.TryGetValue("TextPrimary", out var s) == true && s is Color sc)
             idle = sc;
         if (Application.Current?.Resources.TryGetValue("Primary", out var p) == true && p is Color pc)

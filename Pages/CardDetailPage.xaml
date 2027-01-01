@@ -39,8 +39,8 @@
             <Setter Property="HeightRequest" Value="40" />
             <Setter Property="StrokeShape" Value="RoundRectangle 20" />
             <Setter Property="StrokeThickness" Value="1" />
-            <Setter Property="Stroke" Value="#4A4A4A" />
-            <Setter Property="BackgroundColor" Value="#333333" />
+            <Setter Property="Stroke" Value="{StaticResource PanelStroke}" />
+            <Setter Property="BackgroundColor" Value="{StaticResource CardBackground}" />
             <Setter Property="HorizontalOptions" Value="Center" />
             <Setter Property="VerticalOptions" Value="Center" />
         </Style>

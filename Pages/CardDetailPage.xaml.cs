@@ -531,7 +531,7 @@ public partial class CardDetailPage : ContentPage
     {
         if (Application.Current?.Resources.TryGetValue("Accent", out var o) == true && o is Color c)
             return new SolidColorBrush(c);
-        return new SolidColorBrush(Color.FromArgb("#6CB4E4"));
+        return new SolidColorBrush(Palette.Accent);
     }
 
     private async Task PlayFlipAvailableHighlightAsync()

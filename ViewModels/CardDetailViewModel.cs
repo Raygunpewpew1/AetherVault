@@ -345,11 +345,11 @@ public partial class CardDetailViewModel : BaseViewModel
         // Rarity color
         RarityColor = CurrentFace.Rarity switch
         {
-            CardRarity.Common => Color.FromArgb("#C0C0C0"),
-            CardRarity.Uncommon => Color.FromArgb("#B0C4DE"),
-            CardRarity.Rare => Color.FromArgb("#FFD700"),
-            CardRarity.Mythic => Color.FromArgb("#FF8C00"),
-            _ => Color.FromArgb("#A0A0A0")
+            CardRarity.Common => Palette.RarityCommon,
+            CardRarity.Uncommon => Palette.RarityUncommon,
+            CardRarity.Rare => Palette.RarityRare,
+            CardRarity.Mythic => Palette.RarityMythic,
+            _ => Palette.TextSecondary
         };
 
         // Text

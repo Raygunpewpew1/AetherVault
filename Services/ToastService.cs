@@ -1,5 +1,6 @@
 namespace AetherVault.Services;
 
+using AetherVault.Core;
 using CommunityToolkit.Maui.Alerts;
 using CommunityToolkit.Maui.Core;
 using Microsoft.Maui.Controls.Shapes;
@@ -121,9 +122,10 @@ public class ToastService : IToastService
 
         var banner = new Border
         {
-            BackgroundColor = Color.FromArgb("#DD1E1E1E"),
-            StrokeThickness = 0,
-            StrokeShape = new RoundRectangle { CornerRadius = 8 },
+            BackgroundColor = Palette.CardBackground.WithAlpha(0.94f),
+            Stroke = new SolidColorBrush(Palette.PanelStroke),
+            StrokeThickness = 1,
+            StrokeShape = new RoundRectangle { CornerRadius = 10 },
             Padding = new Thickness(16, 10),
             Margin = new Thickness(16, 8, 16, 0),
             HorizontalOptions = LayoutOptions.Fill,
@@ -187,9 +189,10 @@ public class ToastService : IToastService
         var overlay = OverlayHost;
         var banner = new Border
         {
-            BackgroundColor = Color.FromArgb("#DD1E1E1E"),
-            StrokeThickness = 0,
-            StrokeShape = new RoundRectangle { CornerRadius = 8 },
+            BackgroundColor = Palette.CardBackground.WithAlpha(0.94f),
+            Stroke = new SolidColorBrush(Palette.PanelStroke),
+            StrokeThickness = 1,
+            StrokeShape = new RoundRectangle { CornerRadius = 10 },
             Padding = new Thickness(16, 10),
             Margin = new Thickness(16, 8, 16, 0),
             HorizontalOptions = LayoutOptions.Fill,
