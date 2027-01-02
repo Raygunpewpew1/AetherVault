@@ -152,7 +152,7 @@ public partial class DeckDetailPage : ContentPage
     }
 
     private void OnAddCardsClicked(object? sender, EventArgs e) =>
-        SafeAsync.Run(OpenAddCardsModalAsync, "DeckDetail.OnAddCardsClicked");
+        _viewModel.RequestAddCardsForSection(_viewModel.ResolveDefaultAddCardsSection());
 
     private async Task OpenAddCardsModalAsync()
     {

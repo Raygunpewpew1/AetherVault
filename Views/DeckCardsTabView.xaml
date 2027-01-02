@@ -81,7 +81,8 @@
                             TitleColor="{StaticResource TextSecondary}"
                             AccentColor="{StaticResource Primary}"
                             AllowClear="True"
-                            IsSpellCheckEnabled="False" />
+                            IsSpellCheckEnabled="False"
+                            IsVisible="{Binding ShowFindInDeck}" />
 
         <!-- Unified deck list: Commander → main type groups → Sideboard. -->
         <Grid Grid.Row="2">
@@ -302,12 +303,12 @@
                        FontAttributes="Bold"
                        TextColor="{StaticResource TextPrimary}"
                        HorizontalOptions="Center" />
-                <Label Text="Follow the chips above, or jump straight in — search any card and add it here."
+                <Label Text="{Binding EmptyDeckCtaHint}"
                        FontSize="14"
                        TextColor="{StaticResource TextSecondary}"
                        HorizontalTextAlignment="Center"
                        MaxLines="4" />
-                <Button Text="{x:Static constants:UserMessages.DeckDetailFabAddCards}"
+                <Button Text="{Binding DeckAddAffordanceText}"
                         Command="{Binding RequestAddCardsModalCommand}"
                         BackgroundColor="{StaticResource Accent}"
                         TextColor="{StaticResource OnPrimary}"
