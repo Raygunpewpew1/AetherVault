@@ -59,6 +59,7 @@
     <Compile Include="..\Constants\UserMessages.cs" Link="Constants\UserMessages.cs" />
     <Compile Include="..\Models\DeckEntity.cs" Link="Models\DeckEntity.cs" />
     <Compile Include="..\Models\DeckCardEntity.cs" Link="Models\DeckCardEntity.cs" />
+    <Compile Include="..\Models\DeckCardClaim.cs" Link="Models\DeckCardClaim.cs" />
     <Compile Include="..\Models\DeckCardPersistenceMutation.cs" Link="Models\DeckCardPersistenceMutation.cs" />
     <Compile Include="..\Models\CollectionItem.cs" Link="Models\CollectionItem.cs" />
     <Compile Include="..\Services\DeckBuilder\DeckEditorMutation.cs" Link="Services\DeckBuilder\DeckEditorMutation.cs" />
