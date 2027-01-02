@@ -125,6 +125,7 @@ public partial class LoadingViewModel : BaseViewModel
                 await MainThread.InvokeOnMainThreadAsync(SwitchToShellWithToastOverlay);
                 LogStartupPhase("shell_swap");
                 _ = WarmUpAfterShellVisibleAsync();
+                _prices.StartPricesInBackground();
                 return;
             }
 
@@ -226,7 +227,7 @@ public partial class LoadingViewModel : BaseViewModel
             var (updateAvailable, _, remoteVersion) = await CheckForUpdateSafeAsync();
             if (!updateAvailable)
             {
-                await StartPricesIfEnabledAsync();
+                StartPricesIfEnabled();
                 return;
             }
 
@@ -239,7 +240,7 @@ public partial class LoadingViewModel : BaseViewModel
 
             if (!shouldUpdate)
             {
-                await StartPricesIfEnabledAsync();
+                StartPricesIfEnabled();
                 return;
             }
 
@@ -287,7 +288,7 @@ public partial class LoadingViewModel : BaseViewModel
                 Logger.LogStuff($"Reconnect after failed update prompt: {reconnectEx.Message}", LogLevel.Error);
             }
 
-            await StartPricesIfEnabledAsync();
+            StartPricesIfEnabled();
         }
     }
 
@@ -445,29 +446,17 @@ public partial class LoadingViewModel : BaseViewModel
         if (checkForUpdatesAfter)
             _ = CheckForUpdateAfterStartupAsync();
         else
-            await StartPricesIfEnabledAsync();
+            StartPricesIfEnabled();
     }
 
     /// <summary>
     /// Opens the price database only after the user has opted in via Settings, and only after
-    /// the startup card-database update prompt is finished (or skipped).
+    /// the startup card-database update prompt is finished (or skipped). Sync runs in the background.
     /// </summary>
-    private async Task StartPricesIfEnabledAsync()
+    private void StartPricesIfEnabled()
     {
         _prices.AllowPriceStartup();
-        if (!PricePreferences.PricesDataEnabled)
-            return;
-
-        try
-        {
-            await _prices.InitializePricesAsync();
-            if (PricePreferences.CollectionPriceDisplayEnabled)
-                await _prices.WarmCollectionPriceCachesAsync();
-        }
-        catch (Exception ex)
-        {
-            Logger.LogStuff($"Price startup failed: {ex.Message}", LogLevel.Warning);
-        }
+        _prices.StartPricesInBackground();
     }
 
     /// <summary>

@@ -47,5 +47,6 @@ public interface ICardSearchService
     Task<IReadOnlyList<OtherPrintingSummary>> GetOtherPrintingsAsync(string oracleId, string currentUuid);
     Task<Card> GetCardWithLegalitiesAsync(string uuid);
     Task<Card> GetCardWithRulingsAsync(string uuid);
+    Task<CardRuling[]> GetCardRulingsAsync(string uuid);
     Task<Card[]> GetFullCardPackageAsync(string uuid);
 }

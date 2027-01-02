@@ -19,7 +19,7 @@ public class CardPriceSqLiteSync
     /// Extracts the SQLite file from the downloaded ZIP, syncs it into the local prices database,
     /// then deletes the extracted temp file. The ZIP itself is cleaned up by the caller.
     /// </summary>
-    public async Task SyncFromZipAsync(string zipPath)
+    public async Task SyncFromZipAsync(string zipPath, CancellationToken cancellationToken = default)
     {
         var tempSqlitePath = Path.Combine(
             Path.GetDirectoryName(zipPath)!,
@@ -27,6 +27,7 @@ public class CardPriceSqLiteSync
 
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
             OnProgress?.Invoke("Extracting price data...", 10);
 
             using (var archive = ZipFile.OpenRead(zipPath))
@@ -43,8 +44,9 @@ public class CardPriceSqLiteSync
                 entry.ExtractToFile(tempSqlitePath, overwrite: true);
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             OnProgress?.Invoke("Syncing prices...", 30);
-            await SyncFromFileAsync(tempSqlitePath);
+            await SyncFromFileAsync(tempSqlitePath, cancellationToken);
         }
         finally
         {
@@ -56,7 +58,7 @@ public class CardPriceSqLiteSync
     /// <summary>
     /// ATTACHes the given SQLite file and copies price rows into the local prices database.
     /// </summary>
-    private async Task SyncFromFileAsync(string sourceSqlitePath)
+    private async Task SyncFromFileAsync(string sourceSqlitePath, CancellationToken cancellationToken)
     {
         var dbPath = AppDataManager.GetPricesDatabasePath();
         var connStr = new SqliteConnectionStringBuilder
@@ -67,60 +69,62 @@ public class CardPriceSqLiteSync
         }.ConnectionString;
 
         await using var conn = new SqliteConnection(connStr);
-        await conn.OpenAsync();
+        await conn.OpenAsync(cancellationToken);
 
-        await ExecuteAsync(conn, "PRAGMA journal_mode=WAL");
+        await ExecuteAsync(conn, "PRAGMA journal_mode=WAL", cancellationToken);
         // Stronger durability than OFF for the bulk sync only (slower I/O but safer if the process dies mid-commit).
-        await ExecuteAsync(conn, "PRAGMA synchronous=NORMAL");
-        await ExecuteAsync(conn, "PRAGMA cache_size=-65536");  // 64 MB — larger cache for bulk inserts
-        await ExecuteAsync(conn, "PRAGMA temp_store=MEMORY");
-        await ExecuteAsync(conn, "PRAGMA busy_timeout=60000");
+        await ExecuteAsync(conn, "PRAGMA synchronous=NORMAL", cancellationToken);
+        await ExecuteAsync(conn, "PRAGMA cache_size=-65536", cancellationToken);  // 64 MB — larger cache for bulk inserts
+        await ExecuteAsync(conn, "PRAGMA temp_store=MEMORY", cancellationToken);
+        await ExecuteAsync(conn, "PRAGMA busy_timeout=60000", cancellationToken);
 
         // Migrate old wide-column schema if present
-        await MigrateIfNeededAsync(conn);
+        await MigrateIfNeededAsync(conn, cancellationToken);
 
-        await ExecuteAsync(conn, SqlQueries.CreatePricesTable);
-        await ExecuteAsync(conn, SqlQueries.CreatePricesIndex);
+        await ExecuteAsync(conn, SqlQueries.CreatePricesTable, cancellationToken);
+        await ExecuteAsync(conn, SqlQueries.CreatePricesIndex, cancellationToken);
 
         // ATTACH outside the transaction — SQLite allows this but keep it clean
         var escapedPath = sourceSqlitePath.Replace("'", "''");
-        await ExecuteAsync(conn, $"ATTACH DATABASE '{escapedPath}' AS today");
+        await ExecuteAsync(conn, $"ATTACH DATABASE '{escapedPath}' AS today", cancellationToken);
 
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
             OnProgress?.Invoke("Writing prices...", 60);
             await DiagnoseAttachedDbAsync(conn);
 
             using var trans = conn.BeginTransaction();
 
             Logger.LogStuff("[PriceSync] Step 1: DELETE old prices", LogLevel.Info);
-            await ExecuteTransactedAsync(conn, trans, SqlQueries.PricesDeleteAll);
+            await ExecuteTransactedAsync(conn, trans, SqlQueries.PricesDeleteAll, cancellationToken);
             // Drop secondary index before bulk insert — rebuilt in a single pass at the end
-            await ExecuteTransactedAsync(conn, trans, SqlQueries.DropPricesIndex);
+            await ExecuteTransactedAsync(conn, trans, SqlQueries.DropPricesIndex, cancellationToken);
 
             Logger.LogStuff("[PriceSync] Step 2: INSERT from attached DB", LogLevel.Info);
-            await ExecuteTransactedAsync(conn, trans, SqlQueries.PricesSyncFromAttached);
+            await ExecuteTransactedAsync(conn, trans, SqlQueries.PricesSyncFromAttached, cancellationToken);
 
             // Rebuild index in a single pass now that all data is in place
             Logger.LogStuff("[PriceSync] Rebuilding indexes...", LogLevel.Info);
-            await ExecuteTransactedAsync(conn, trans, SqlQueries.CreatePricesIndex);
+            await ExecuteTransactedAsync(conn, trans, SqlQueries.CreatePricesIndex, cancellationToken);
 
             Logger.LogStuff("[PriceSync] Committing transaction...", LogLevel.Info);
-            await trans.CommitAsync();
+            await trans.CommitAsync(cancellationToken);
             Logger.LogStuff("[PriceSync] Commit successful.", LogLevel.Info);
 
             // Mark DB as using normalized lowercase text columns (skips one-time UPDATE on next open).
-            await ExecuteAsync(conn, "PRAGMA user_version = 1");
+            await ExecuteAsync(conn, "PRAGMA user_version = 1", cancellationToken);
         }
         catch (Exception ex)
         {
             Logger.LogStuff($"[PriceSync] Transaction failed: {ex.GetType().Name}: {ex.Message}", LogLevel.Error);
-            OnProgress?.Invoke($"Sync error: {ex.Message}", 0);
+            if (ex is not OperationCanceledException)
+                OnProgress?.Invoke($"Sync error: {ex.Message}", 0);
             throw;
         }
         finally
         {
-            try { await ExecuteAsync(conn, "DETACH DATABASE today"); }
+            try { await ExecuteAsync(conn, "DETACH DATABASE today", CancellationToken.None); }
             catch (Exception ex) { Logger.LogStuff($"[PriceSync] DETACH today failed (non-fatal): {ex.Message}", LogLevel.Warning); }
         }
 
@@ -189,25 +193,30 @@ public class CardPriceSqLiteSync
     /// <summary>
     /// Detects the old wide-column schema and drops old price tables so they can be recreated.
     /// </summary>
-    private static async Task MigrateIfNeededAsync(SqliteConnection conn)
+    private static async Task MigrateIfNeededAsync(SqliteConnection conn, CancellationToken cancellationToken)
     {
-        var oldColumnCount = await conn.ExecuteScalarAsync<long>(SqlQueries.PricesSchemaCheck);
+        var oldColumnCount = await conn.ExecuteScalarAsync<long>(
+            new CommandDefinition(SqlQueries.PricesSchemaCheck, cancellationToken: cancellationToken));
 
         if (oldColumnCount > 0)
         {
-            await ExecuteAsync(conn, "DROP TABLE IF EXISTS card_prices");
-            await ExecuteAsync(conn, "DROP TABLE IF EXISTS card_price_history");
+            await ExecuteAsync(conn, "DROP TABLE IF EXISTS card_prices", cancellationToken);
+            await ExecuteAsync(conn, "DROP TABLE IF EXISTS card_price_history", cancellationToken);
             Logger.LogStuff("Price DB migrated to normalized schema.", LogLevel.Info);
         }
     }
 
-    private static async Task ExecuteAsync(SqliteConnection conn, string sql)
+    private static async Task ExecuteAsync(SqliteConnection conn, string sql, CancellationToken cancellationToken)
     {
-        await conn.ExecuteAsync(sql);
+        await conn.ExecuteAsync(new CommandDefinition(sql, cancellationToken: cancellationToken));
     }
 
-    private static async Task ExecuteTransactedAsync(SqliteConnection conn, SqliteTransaction trans, string sql)
+    private static async Task ExecuteTransactedAsync(
+        SqliteConnection conn,
+        SqliteTransaction trans,
+        string sql,
+        CancellationToken cancellationToken)
     {
-        await conn.ExecuteAsync(sql, transaction: trans);
+        await conn.ExecuteAsync(new CommandDefinition(sql, transaction: trans, cancellationToken: cancellationToken));
     }
 }

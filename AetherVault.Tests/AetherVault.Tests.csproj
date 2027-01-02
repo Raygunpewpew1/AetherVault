@@ -55,6 +55,7 @@
     <Compile Include="..\Core\Layout\GridLayoutEngine.cs" Link="Core\Layout\GridLayoutEngine.cs" />
     <Compile Include="..\Core\Layout\GridState.cs" Link="Core\Layout\GridState.cs" />
     <Compile Include="..\Services\PriceDisplayHelper.cs" Link="Services\PriceDisplayHelper.cs" />
+    <Compile Include="..\Services\CatalogUpdateGate.cs" Link="Services\CatalogUpdateGate.cs" />
     <Compile Include="..\Core\SearchFiltersSummaryBuilder.cs" Link="Core\SearchFiltersSummaryBuilder.cs" />
     <Compile Include="..\Constants\UserMessages.cs" Link="Constants\UserMessages.cs" />
     <Compile Include="..\Models\DeckEntity.cs" Link="Models\DeckEntity.cs" />

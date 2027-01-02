@@ -13,6 +13,11 @@ public class CardPriceManager : IDisposable
     private Timer? _checkTimer;
     private volatile bool _isChecking;
     private readonly SemaphoreSlim _updateLock = new(1, 1);
+    private readonly object _checkStartLock = new();
+    private CancellationTokenSource _lifetimeCts = new();
+    private Task? _checkTask;
+    private volatile bool _disposed;
+    private Func<bool>? _canRunPriceSync;
 
     private const string MtgjsonMetaUrl = "https://mtgjson.com/api/v5/Meta.json";
     /// <summary>Full MTGJSON price zip; used only when GitHub trimmed bundle meta is unavailable.</summary>
@@ -53,6 +58,11 @@ public class CardPriceManager : IDisposable
     public string RemoteDatabaseVersion { get; private set; } = "";
 
     /// <summary>
+    /// Optional gate used to skip a background check while the card catalog is updating.
+    /// </summary>
+    public void SetCanRunPriceSync(Func<bool> canRunPriceSync) => _canRunPriceSync = canRunPriceSync;
+
+    /// <summary>
     /// Initializes the price database and wires up sync callbacks.
     /// </summary>
     public async Task InitializeAsync()
@@ -75,25 +85,18 @@ public class CardPriceManager : IDisposable
     /// </summary>
     public void CheckForUpdates()
     {
-        if (_isChecking) return;
-        _isChecking = true;
+        if (_disposed || !CanRunPriceSync())
+            return;
 
-        _ = Task.Run(async () =>
+        lock (_checkStartLock)
         {
-            try
-            {
-                OnProgress?.Invoke("Checking for price updates...", 0);
-                await DoCheckAndUpdateAsync();
-            }
-            catch (Exception ex)
-            {
-                Logger.LogStuff($"Update check failed: {ex.Message}", LogLevel.Error);
-            }
-            finally
-            {
-                _isChecking = false;
-            }
-        });
+            if (_disposed || _isChecking)
+                return;
+
+            _isChecking = true;
+            var ct = _lifetimeCts.Token;
+            _checkTask = Task.Run(() => RunCheckAsync(ct), CancellationToken.None);
+        }
     }
 
     /// <summary>
@@ -112,6 +115,41 @@ public class CardPriceManager : IDisposable
     {
         _checkTimer?.Dispose();
         _checkTimer = null;
+    }
+
+    /// <summary>
+    /// Cancels in-flight price checks/downloads without waiting.
+    /// </summary>
+    public void Cancel()
+    {
+        StopPeriodicCheck();
+        try { _lifetimeCts.Cancel(); }
+        catch (ObjectDisposedException) { }
+    }
+
+    /// <summary>
+    /// Cancels in-flight price work and waits until the background check finishes.
+    /// Call this before disposing so a catalog update never overlaps a price sync.
+    /// </summary>
+    public async Task CancelAndWaitAsync()
+    {
+        Cancel();
+
+        Task? task;
+        lock (_checkStartLock)
+            task = _checkTask;
+
+        if (task == null)
+            return;
+
+        try
+        {
+            await task.ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogStuff($"Price check stopped: {ex.Message}", LogLevel.Warning);
+        }
     }
 
     /// <summary>
@@ -159,7 +197,7 @@ public class CardPriceManager : IDisposable
     /// </summary>
     public async Task MarkDatabaseUpdatedAsync()
     {
-        var meta = await FetchMetaAsync();
+        var meta = await FetchMetaAsync(CancellationToken.None);
         if (!string.IsNullOrEmpty(meta.Version))
             SaveLocalDbVersion(meta.Version);
         DatabaseUpdateAvailable = false;
@@ -175,23 +213,57 @@ public class CardPriceManager : IDisposable
 
     public void Dispose()
     {
-        StopPeriodicCheck();
+        if (_disposed) return;
+        _disposed = true;
+        Cancel();
         _database.Dispose();
         _updateLock.Dispose();
+        _lifetimeCts.Dispose();
         GC.SuppressFinalize(this);
     }
 
     // ── Update Check Logic ───────────────────────────────────────────
 
-    private async Task DoCheckAndUpdateAsync()
+    private bool CanRunPriceSync() => _canRunPriceSync?.Invoke() ?? true;
+
+    private async Task RunCheckAsync(CancellationToken ct)
     {
+        try
+        {
+            OnProgress?.Invoke("Checking for price updates...", 0);
+            await DoCheckAndUpdateAsync(ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            Logger.LogStuff("Price update check cancelled.", LogLevel.Info);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogStuff($"Update check failed: {ex.Message}", LogLevel.Error);
+        }
+        finally
+        {
+            _isChecking = false;
+        }
+    }
+
+    private async Task DoCheckAndUpdateAsync(CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (!CanRunPriceSync())
+            return;
+
         // 1. MTGJSON metadata (card DB version check + fallback price date)
-        var meta = await FetchMetaAsync();
+        var meta = await FetchMetaAsync(ct);
         if (string.IsNullOrEmpty(meta.Date))
             Logger.LogStuff("Could not fetch MTGJSON metadata (card DB version check may be skipped).", LogLevel.Warning);
 
+        ct.ThrowIfCancellationRequested();
+        if (!CanRunPriceSync())
+            return;
+
         // 2. Price bundle: prefer CI-trimmed GitHub release; fall back to full MTGJSON zip
-        var (remotePriceDate, pricesZipUrl) = await ResolvePriceDownloadSourceAsync(meta);
+        var (remotePriceDate, pricesZipUrl) = await ResolvePriceDownloadSourceAsync(meta, ct);
         if (string.IsNullOrEmpty(remotePriceDate))
         {
             Logger.LogStuff("Could not resolve remote price bundle date; skipping price update.", LogLevel.Warning);
@@ -207,13 +279,13 @@ public class CardPriceManager : IDisposable
                     $"Prices out of date or missing. Local: {localDate}, Remote: {remotePriceDate}, HasData: {hasData}, Zip: {pricesZipUrl}",
                     LogLevel.Info);
                 OnProgress?.Invoke("Downloading price data...", 0);
-                var downloaded = await DownloadAndSyncPricesAsync(pricesZipUrl);
+                var downloaded = await DownloadAndSyncPricesAsync(pricesZipUrl, ct);
                 if (downloaded)
                 {
                     Logger.LogStuff("Price download and sync successful.", LogLevel.Info);
                     SaveLocalMetaDate(remotePriceDate);
                 }
-                else
+                else if (!ct.IsCancellationRequested)
                 {
                     OnProgress?.Invoke("Price download failed.", 0);
                 }
@@ -225,6 +297,10 @@ public class CardPriceManager : IDisposable
             }
         }
 
+        ct.ThrowIfCancellationRequested();
+        if (!CanRunPriceSync())
+            return;
+
         // 3. Check for DB version update (weekly)
         if (!string.IsNullOrEmpty(meta.Version))
             CheckDatabaseVersion(meta.Version);
@@ -233,21 +309,25 @@ public class CardPriceManager : IDisposable
     /// <summary>
     /// Uses <see cref="MtgConstants.PricesBundleMetaUrl"/> when present; otherwise MTGJSON meta date + full price zip.
     /// </summary>
-    private static async Task<(string date, string zipUrl)> ResolvePriceDownloadSourceAsync(MetaInfo mtgjsonMeta)
+    private static async Task<(string date, string zipUrl)> ResolvePriceDownloadSourceAsync(MetaInfo mtgjsonMeta, CancellationToken ct)
     {
         try
         {
             using var client = NetworkHelper.CreateHttpClient(TimeSpan.FromSeconds(ConnectionTimeoutSeconds));
-            using var response = await client.GetAsync(MtgConstants.PricesBundleMetaUrl);
+            using var response = await client.GetAsync(MtgConstants.PricesBundleMetaUrl, ct);
             if (response.IsSuccessStatusCode)
             {
-                var text = (await response.Content.ReadAsStringAsync()).Trim();
+                var text = (await response.Content.ReadAsStringAsync(ct)).Trim();
                 if (text.Length > 0)
                 {
                     Logger.LogStuff("Using trimmed price bundle from GitHub release.", LogLevel.Info);
                     return (text, MtgConstants.PricesBundleDownloadUrl);
                 }
             }
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -261,12 +341,12 @@ public class CardPriceManager : IDisposable
         return (mtgjsonMeta.Date, MtgjsonPricesUrl);
     }
 
-    private async Task<MetaInfo> FetchMetaAsync()
+    private static async Task<MetaInfo> FetchMetaAsync(CancellationToken ct)
     {
         try
         {
             using var client = NetworkHelper.CreateHttpClient(TimeSpan.FromSeconds(ResponseTimeoutSeconds));
-            var json = await client.GetStringAsync(MtgjsonMetaUrl);
+            var json = await client.GetStringAsync(MtgjsonMetaUrl, ct);
             using var doc = JsonDocument.Parse(json);
 
             var root = doc.RootElement;
@@ -278,6 +358,10 @@ public class CardPriceManager : IDisposable
 
             return new MetaInfo(date, version);
         }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
             Logger.LogStuff($"FetchMeta failed: {ex.Message}", LogLevel.Warning);
@@ -285,9 +369,9 @@ public class CardPriceManager : IDisposable
         }
     }
 
-    private async Task<bool> DownloadAndSyncPricesAsync(string pricesZipUrl)
+    private async Task<bool> DownloadAndSyncPricesAsync(string pricesZipUrl, CancellationToken ct)
     {
-        await _updateLock.WaitAsync();
+        await _updateLock.WaitAsync(ct);
         PricePreferences.SetSyncPending(true);
         try
         {
@@ -296,11 +380,19 @@ public class CardPriceManager : IDisposable
             {
                 try
                 {
+                    ct.ThrowIfCancellationRequested();
+                    if (!CanRunPriceSync())
+                        return false;
+
                     if (attempt > 1)
                         OnProgress?.Invoke($"Retrying price download (attempt {attempt})...", 0);
 
-                    if (await DoDownloadAndSyncAsync(pricesZipUrl))
+                    if (await DoDownloadAndSyncAsync(pricesZipUrl, ct))
                         return true;
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
                 }
                 catch (Exception ex)
                 {
@@ -310,7 +402,7 @@ public class CardPriceManager : IDisposable
                         OnProgress?.Invoke($"Price download failed: {ex.Message}", 0);
                         throw;
                     }
-                    await Task.Delay(2000 * attempt); // Exponential backoff
+                    await Task.Delay(2000 * attempt, ct);
                 }
             }
             return false;
@@ -322,28 +414,32 @@ public class CardPriceManager : IDisposable
         }
     }
 
-    private async Task<bool> DoDownloadAndSyncAsync(string pricesZipUrl)
+    private async Task<bool> DoDownloadAndSyncAsync(string pricesZipUrl, CancellationToken ct)
     {
         var zipPath = Path.Combine(AppDataManager.GetAppDataPath(), MtgConstants.FilePricesTempZip);
 
         try
         {
             using var client = NetworkHelper.CreateHttpClient(TimeSpan.FromSeconds(ResponseTimeoutSeconds));
-            using var response = await client.GetAsync(pricesZipUrl, HttpCompletionOption.ResponseHeadersRead);
+            using var response = await client.GetAsync(pricesZipUrl, HttpCompletionOption.ResponseHeadersRead, ct);
             response.EnsureSuccessStatusCode();
 
-            await using (var contentStream = await response.Content.ReadAsStreamAsync())
+            await using (var contentStream = await response.Content.ReadAsStreamAsync(ct))
             await using (var fileStream = new FileStream(zipPath, FileMode.Create, FileAccess.Write, FileShare.None))
             {
-                await contentStream.CopyToAsync(fileStream);
+                await contentStream.CopyToAsync(fileStream, ct);
             }
+
+            ct.ThrowIfCancellationRequested();
+            if (!CanRunPriceSync())
+                return false;
 
             // Close the read connection so the sync has sole access to the prices DB file.
             // This prevents WAL lock contention between the two concurrent connections.
             await _database.CloseAsync();
 
             OnProgress?.Invoke("Syncing price data...", 80);
-            await _sync.SyncFromZipAsync(zipPath);
+            await _sync.SyncFromZipAsync(zipPath, ct);
             return true;
         }
         finally

@@ -16,6 +16,7 @@ public partial class CardDetailPage : ContentPage
     private string _cardUuid = "";
     private bool _isSwipeAnimating;
     private bool _flipAnimating;
+    private double _detailScrollY;
 
     public string CardUuid
     {
@@ -37,6 +38,8 @@ public partial class CardDetailPage : ContentPage
 
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
         KeywordHelpExpander.PropertyChanged += OnKeywordHelpExpanderPropertyChanged;
+        RulingsExpander.PropertyChanged += OnRulingsExpanderPropertyChanged;
+        LegalityExpander.PropertyChanged += OnLegalityExpanderPropertyChanged;
 
         // Wire cross-platform swipe navigation via SwipeGestureContainer wrapper.
         // Left swipe = next card; Right swipe = previous card.
@@ -48,6 +51,8 @@ public partial class CardDetailPage : ContentPage
         {
             SetSvgCache.SymbolsUpdated -= OnSetSymbolsUpdated;
             KeywordHelpExpander.PropertyChanged -= OnKeywordHelpExpanderPropertyChanged;
+            RulingsExpander.PropertyChanged -= OnRulingsExpanderPropertyChanged;
+            LegalityExpander.PropertyChanged -= OnLegalityExpanderPropertyChanged;
             _viewModel.Cleanup();
         };
         //   _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
@@ -55,6 +60,14 @@ public partial class CardDetailPage : ContentPage
 
     private void OnSetSymbolsUpdated() =>
         MainThread.BeginInvokeOnMainThread(() => SetSymbolView.InvalidateSurface());
+
+    private void OnDetailScrolled(object? sender, ScrolledEventArgs e)
+    {
+        _detailScrollY = e.ScrollY;
+        // The printing strip sits below the art. Build those thumbnails once the user scrolls toward it.
+        if (e.ScrollY > 48)
+            _viewModel.RevealOtherPrintingsStrip();
+    }
 
     /// <summary>Back button returns to the deck editor via modal pop instead of Shell routes.</summary>
     public void PrepareAsDeckChildModal(Func<Task> dismissModalAsync)
@@ -83,6 +96,7 @@ public partial class CardDetailPage : ContentPage
         {
             CardFlipHost.RotationY = 0;
             CardFlipHost.Scale = 1;
+            RefreshOpenDetailSections();
         });
 
         if (_viewModel.ShowGalleryNavigation)
@@ -144,12 +158,52 @@ public partial class CardDetailPage : ContentPage
         {
             MainThread.BeginInvokeOnMainThread(SyncKeywordHelpItems);
         }
+        else if (e.PropertyName == nameof(CardDetailViewModel.Card))
+        {
+            // Gallery swipes load the next card on the view model, not through LoadCard().
+            MainThread.BeginInvokeOnMainThread(RefreshOpenDetailSections);
+        }
+        else if (e.PropertyName == nameof(CardDetailViewModel.HasRulings))
+        {
+            MainThread.BeginInvokeOnMainThread(SyncRulingsItems);
+        }
+        else if (e.PropertyName == nameof(CardDetailViewModel.Legalities))
+        {
+            MainThread.BeginInvokeOnMainThread(SyncLegalityItems);
+        }
     }
 
     private void OnKeywordHelpExpanderPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(UraniumUI.Controls.ExpanderView.IsExpanded))
-            SyncKeywordHelpItems();
+            MainThread.BeginInvokeOnMainThread(SyncKeywordHelpItems);
+    }
+
+    private void OnRulingsExpanderPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(UraniumUI.Controls.ExpanderView.IsExpanded))
+            MainThread.BeginInvokeOnMainThread(SyncRulingsItems);
+    }
+
+    private void OnLegalityExpanderPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(UraniumUI.Controls.ExpanderView.IsExpanded))
+            return;
+
+        // Binding the format rows during the expander's own layout pass can stall the page.
+        MainThread.BeginInvokeOnMainThread(RefreshOpenDetailSections);
+    }
+
+    /// <summary>Rebuild any section the user already opened, including after a swipe to the next card.</summary>
+    private void RefreshOpenDetailSections()
+    {
+        if (LegalityExpander.IsExpanded)
+            _viewModel.EnsureLegalitiesLoaded();
+        SyncLegalityItems();
+        SyncRulingsItems();
+        SyncKeywordHelpItems();
+        if (_detailScrollY > 48)
+            _viewModel.RevealOtherPrintingsStrip();
     }
 
     /// <summary>
@@ -163,6 +217,29 @@ public partial class CardDetailPage : ContentPage
             BindableLayout.SetItemsSource(KeywordHelpItems, _viewModel.KeywordHelpRows);
         else
             BindableLayout.SetItemsSource(KeywordHelpItems, Array.Empty<KeywordHelpRow>());
+    }
+
+    /// <summary>
+    /// Rulings use the same CardTextView rows as keyword help. Keep them unbuilt until opened.
+    /// </summary>
+    private void SyncRulingsItems()
+    {
+        if (RulingsExpander.IsExpanded && _viewModel.HasRulings)
+            BindableLayout.SetItemsSource(RulingsItems, _viewModel.Card.Rulings);
+        else
+            BindableLayout.SetItemsSource(RulingsItems, Array.Empty<CardRuling>());
+    }
+
+    /// <summary>Legality is a 21-format grid. Build those cells only while the section is open.</summary>
+    private void SyncLegalityItems()
+    {
+        if (LegalityExpander.IsExpanded)
+            _viewModel.EnsureLegalitiesLoaded();
+
+        if (LegalityExpander.IsExpanded && _viewModel.Legalities.Count > 0)
+            BindableLayout.SetItemsSource(LegalityItems, _viewModel.Legalities);
+        else
+            BindableLayout.SetItemsSource(LegalityItems, Array.Empty<LegalityItem>());
     }
 
     private void OnCardImagePaint(object? sender, SKPaintSurfaceEventArgs e)

@@ -55,7 +55,8 @@
 
     <Grid RowDefinitions="*,Auto,Auto">
 
-        <ScrollView Grid.Row="0">
+        <ScrollView Grid.Row="0"
+                    Scrolled="OnDetailScrolled">
             <!-- SwipeGestureContainer wraps the content instead of overlaying it so children
                  (buttons, expanders) still receive touches while horizontal swipes navigate. -->
             <controls:SwipeGestureContainer x:Name="SwipeContainer">
@@ -273,7 +274,7 @@
                             <ScrollView Orientation="Horizontal"
                                         HorizontalScrollBarVisibility="Never"
                                         Margin="-16,0"
-                                        IsVisible="{Binding HasOtherPrintings}">
+                                        IsVisible="{Binding ShowOtherPrintingsStrip}">
                                 <HorizontalStackLayout Spacing="12"
                                                        Padding="16,0"
                                                        BindableLayout.ItemsSource="{Binding OtherPrintings}">
@@ -365,19 +366,19 @@
                                    IsVisible="{Binding IsArtistVisible}" />
                         </VerticalStackLayout>
 
-                        <!-- Legality -->
-                        <VerticalStackLayout Spacing="10">
-                            <Label Style="{StaticResource SectionTitle}"
-                                   Text="Legality" />
-                            <Border Style="{StaticResource CardStyle}"
-                                    Padding="12,8">
-                                <FlexLayout Wrap="Wrap"
-                                            Direction="Row"
-                                            BindableLayout.ItemsSource="{Binding Legalities}">
+                        <!-- Legality: build the 21 format cells only after this section is opened. -->
+                        <Border Style="{StaticResource CardStyle}">
+                            <uranium:ExpanderView x:Name="LegalityExpander">
+                                <uranium:ExpanderView.Header>
+                                    <Label Style="{StaticResource SectionTitle}"
+                                           Text="Legality" />
+                                </uranium:ExpanderView.Header>
+                                <VerticalStackLayout x:Name="LegalityItems"
+                                                     Padding="0,8,0,0"
+                                                     Spacing="0">
                                     <BindableLayout.ItemTemplate>
                                         <DataTemplate x:DataType="viewmodels:LegalityItem">
-                                            <Grid FlexLayout.Basis="50%"
-                                                  RowDefinitions="Auto,Auto"
+                                            <Grid RowDefinitions="Auto,Auto"
                                                   ColumnDefinitions="Auto,*"
                                                   ColumnSpacing="8"
                                                   Padding="0,6,8,6">
@@ -400,9 +401,9 @@
                                             </Grid>
                                         </DataTemplate>
                                     </BindableLayout.ItemTemplate>
-                                </FlexLayout>
-                            </Border>
-                        </VerticalStackLayout>
+                                </VerticalStackLayout>
+                            </uranium:ExpanderView>
+                        </Border>
 
                         <!-- Buy -->
                         <VerticalStackLayout Spacing="10"
@@ -440,14 +441,14 @@
                         <VerticalStackLayout Spacing="8">
                             <Border Style="{StaticResource CardStyle}"
                                     IsVisible="{Binding HasRulings}">
-                                <uranium:ExpanderView>
+                                <uranium:ExpanderView x:Name="RulingsExpander">
                                     <uranium:ExpanderView.Header>
                                         <Label Style="{StaticResource SectionTitle}"
                                                Text="Rulings" />
                                     </uranium:ExpanderView.Header>
-                                    <VerticalStackLayout Spacing="12"
-                                                         Padding="0,10,0,0"
-                                                         BindableLayout.ItemsSource="{Binding Card.Rulings}">
+                                    <VerticalStackLayout x:Name="RulingsItems"
+                                                         Spacing="12"
+                                                         Padding="0,10,0,0">
                                         <BindableLayout.ItemTemplate>
                                             <DataTemplate x:DataType="core:CardRuling">
                                                 <VerticalStackLayout Spacing="2">

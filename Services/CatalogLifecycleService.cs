@@ -49,7 +49,7 @@ public sealed class CatalogLifecycleService : ICatalogLifecycleService, IDisposa
         var connected = await _databaseManager.ConnectAsync(mtgPath, collectionPath, AppDataManager.GetAppDataPath());
         if (connected)
         {
-            _gate.MtgDatabaseUpdating = false;
+            _gate.MarkMtgDatabaseReady();
             NotifyMtgDatabaseReplaced();
         }
         return connected;
@@ -58,10 +58,9 @@ public sealed class CatalogLifecycleService : ICatalogLifecycleService, IDisposa
     public async Task PrepareForMtgDatabaseReplacementAsync()
     {
         Logger.LogStuff("Preparing for MTG database replacement.", LogLevel.Info);
-        _gate.MtgDatabaseUpdating = true;
+        _gate.BeginMtgDatabaseUpdate();
         _imageService.CancelPendingDownloads();
         _ftsAvailable = null;
-        _gate.PriceStartupAllowed = false;
         await _priceService.StopPricesSubsystemAsync().ConfigureAwait(false);
 
         if (MainThread.IsMainThread)
@@ -155,13 +154,20 @@ public sealed class CatalogLifecycleService : ICatalogLifecycleService, IDisposa
             {
                 try
                 {
-                    await InitializeAsync();
+                    if (!await InitializeAsync())
+                    {
+                        _gate.MarkMtgDatabaseReady();
+                        OnDatabaseError?.Invoke(false);
+                        return;
+                    }
+
                     OnDatabaseReady?.Invoke();
-                    await ResumePricesAfterDatabaseUpdateAsync().ConfigureAwait(false);
+                    ResumePricesAfterDatabaseUpdate();
                 }
                 catch (Exception ex)
                 {
                     Logger.LogStuff($"Post-download init failed: {ex.Message}", LogLevel.Error);
+                    _gate.MarkMtgDatabaseReady();
                     OnDatabaseError?.Invoke(false);
                 }
             }
@@ -188,13 +194,13 @@ public sealed class CatalogLifecycleService : ICatalogLifecycleService, IDisposa
         }
         finally
         {
-            _gate.MtgDatabaseUpdating = false;
+            _gate.MarkMtgDatabaseReady();
         }
 
-        await ResumePricesAfterDatabaseUpdateAsync().ConfigureAwait(false);
+        ResumePricesAfterDatabaseUpdate();
     }
 
-    private async Task ResumePricesAfterDatabaseUpdateAsync()
+    private void ResumePricesAfterDatabaseUpdate()
     {
         if (!PricePreferences.PricesDataEnabled || !_databaseManager.IsConnected)
             return;
@@ -202,7 +208,7 @@ public sealed class CatalogLifecycleService : ICatalogLifecycleService, IDisposa
         try
         {
             _priceService.AllowPriceStartup();
-            await _priceService.InitializePricesAsync().ConfigureAwait(false);
+            _priceService.StartPricesInBackground();
         }
         catch (Exception ex)
         {

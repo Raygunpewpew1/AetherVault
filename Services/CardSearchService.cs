@@ -145,5 +145,7 @@ public sealed class CardSearchService : ICardSearchService
 
     public Task<Card> GetCardWithRulingsAsync(string uuid) => _cardRepository.GetCardWithRulingsAsync(uuid);
 
+    public Task<CardRuling[]> GetCardRulingsAsync(string uuid) => _cardRepository.GetCardRulingsAsync(uuid);
+
     public Task<Card[]> GetFullCardPackageAsync(string uuid) => _cardRepository.GetFullCardPackageAsync(uuid);
 }
