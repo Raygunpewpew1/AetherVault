@@ -85,7 +85,7 @@
                 </HorizontalStackLayout>
             </Grid>
 
-            <Grid ColumnDefinitions="*,Auto"
+            <Grid ColumnDefinitions="*,*"
                   ColumnSpacing="8">
                 <Button Grid.Column="0"
                         Clicked="OnNewDeckClicked"
@@ -100,17 +100,28 @@
                         BorderWidth="0"
                         ImageSource="{x:Static icons:Icons.Add}" />
                 <Button Grid.Column="1"
-                        Clicked="OnDeckToolsClicked"
-                        Text="Tools"
+                        Clicked="OnImportClicked"
+                        Text="Import"
                         BackgroundColor="{StaticResource CardBackground}"
                         TextColor="{StaticResource TextPrimary}"
-                        FontSize="14"
+                        FontSize="16"
+                        FontAttributes="Bold"
                         CornerRadius="12"
                         HeightRequest="48"
-                        Padding="16,0"
+                        HorizontalOptions="Fill"
                         BorderWidth="0"
-                        SemanticProperties.Hint="Import, export, or browse sample decks" />
+                        SemanticProperties.Hint="Import a deck from a file, link, or pasted list" />
             </Grid>
+            <Button Clicked="OnExploreClicked"
+                    Text="Explore"
+                    BackgroundColor="{StaticResource CardBackground}"
+                    TextColor="{StaticResource TextPrimary}"
+                    FontSize="14"
+                    CornerRadius="12"
+                    HeightRequest="44"
+                    HorizontalOptions="Fill"
+                    BorderWidth="0"
+                    SemanticProperties.Hint="Browse sample preconstructed decks" />
         </VerticalStackLayout>
 
         <!-- Content area -->
@@ -250,7 +261,9 @@
                                      Margin="32"
                                      IconGlyph="{x:Static icons:Icons.Decks}"
                                      Message="No decks yet"
-                                     SecondaryMessage="Create a deck, then add cards from Search or your Collection." />
+                                     SecondaryMessage="Create a deck, then add cards from Search or your Collection."
+                                     ActionText="New deck"
+                                     ActionClicked="OnNewDeckClicked" />
         </Grid>
 
     </Grid>

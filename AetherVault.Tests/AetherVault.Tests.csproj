@@ -49,6 +49,7 @@
     <Compile Include="..\Core\HttpRetry.cs" Link="Core\HttpRetry.cs" />
     <Compile Include="..\Core\CardImageLoadGuard.cs" Link="Core\CardImageLoadGuard.cs" />
     <Compile Include="..\Core\DeckHubLayoutDefaults.cs" Link="Core\DeckHubLayoutDefaults.cs" />
+    <Compile Include="..\Core\DeckDefaultName.cs" Link="Core\DeckDefaultName.cs" />
     <Compile Include="..\Core\KeywordAbilityGlossary.cs" Link="Core\KeywordAbilityGlossary.cs" />
     <EmbeddedResource Include="..\Core\MtgjsonKeywordSummaries.json" Link="Core\MtgjsonKeywordSummaries.json" />
     <Compile Include="..\Core\CollectionFilterHelper.cs" Link="Core\CollectionFilterHelper.cs" />
