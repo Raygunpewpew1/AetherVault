@@ -2,6 +2,7 @@ using AetherVault.Core;
 using AetherVault.Services;
 using AetherVault.Services.DeckBuilder;
 using AetherVault.ViewModels;
+using Microsoft.Maui.Controls.Shapes;
 using SkiaSharp;
 using SkiaSharp.Views.Maui;
 
@@ -14,17 +15,32 @@ public partial class CardDetailPage : ContentPage
     private readonly DeckBuilderService _deckService;
     private readonly IServiceProvider _serviceProvider;
     private string _cardUuid = "";
+    private string _requestedLoadUuid = "";
+    private bool _hasAppeared;
     private bool _isSwipeAnimating;
     private bool _flipAnimating;
     private double _detailScrollY;
+    private bool _syncingDetailSections;
+    private bool _detailSectionSyncQueued;
+    private object? _boundRulingsSource;
+    private object? _boundKeywordSource;
+    private static readonly CardRuling[] EmptyRulings = [];
+    private static readonly KeywordHelpRow[] EmptyKeywordHelp = [];
+    private readonly List<LegalityCell> _legalityCells = [];
 
     public string CardUuid
     {
         get => _cardUuid;
         set
         {
+            if (string.Equals(_cardUuid, value, StringComparison.Ordinal))
+                return;
+
             _cardUuid = value;
-            _ = LoadCard();
+            // Wait until the page is on screen. Loading in the setter ran the
+            // legality/layout work before Shell could show the detail page.
+            if (_hasAppeared)
+                _ = LoadCard();
         }
     }
 
@@ -39,7 +55,6 @@ public partial class CardDetailPage : ContentPage
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
         KeywordHelpExpander.PropertyChanged += OnKeywordHelpExpanderPropertyChanged;
         RulingsExpander.PropertyChanged += OnRulingsExpanderPropertyChanged;
-        LegalityExpander.PropertyChanged += OnLegalityExpanderPropertyChanged;
 
         // Wire cross-platform swipe navigation via SwipeGestureContainer wrapper.
         // Left swipe = next card; Right swipe = previous card.
@@ -52,7 +67,6 @@ public partial class CardDetailPage : ContentPage
             SetSvgCache.SymbolsUpdated -= OnSetSymbolsUpdated;
             KeywordHelpExpander.PropertyChanged -= OnKeywordHelpExpanderPropertyChanged;
             RulingsExpander.PropertyChanged -= OnRulingsExpanderPropertyChanged;
-            LegalityExpander.PropertyChanged -= OnLegalityExpanderPropertyChanged;
             _viewModel.Cleanup();
         };
         //   _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
@@ -75,8 +89,21 @@ public partial class CardDetailPage : ContentPage
         _viewModel.BackNavigationAsync = dismissModalAsync;
     }
 
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+        _hasAppeared = true;
+        if (!string.IsNullOrEmpty(_cardUuid)
+            && !string.Equals(_requestedLoadUuid, _cardUuid, StringComparison.Ordinal))
+        {
+            _requestedLoadUuid = _cardUuid;
+            _ = LoadCard();
+        }
+    }
+
     protected override void OnDisappearing()
     {
+        _hasAppeared = false;
         _viewModel.BackNavigationAsync = null;
         CancelLongPressTimer();
         ZoomOverlay.IsVisible = false;
@@ -156,54 +183,76 @@ public partial class CardDetailPage : ContentPage
         else if (e.PropertyName == nameof(CardDetailViewModel.KeywordHelpRows)
                  || e.PropertyName == nameof(CardDetailViewModel.HasKeywordHelp))
         {
-            MainThread.BeginInvokeOnMainThread(SyncKeywordHelpItems);
+            QueueDetailSectionSync();
         }
         else if (e.PropertyName == nameof(CardDetailViewModel.Card))
         {
             // Gallery swipes load the next card on the view model, not through LoadCard().
-            MainThread.BeginInvokeOnMainThread(RefreshOpenDetailSections);
+            QueueDetailSectionSync();
         }
         else if (e.PropertyName == nameof(CardDetailViewModel.HasRulings))
         {
-            MainThread.BeginInvokeOnMainThread(SyncRulingsItems);
+            QueueDetailSectionSync();
         }
         else if (e.PropertyName == nameof(CardDetailViewModel.Legalities))
         {
-            MainThread.BeginInvokeOnMainThread(SyncLegalityItems);
+            SyncLegalities();
+        }
+        else if (e.PropertyName == nameof(CardDetailViewModel.PurchaseLinks))
+        {
+            SyncPurchaseLinks();
         }
     }
 
     private void OnKeywordHelpExpanderPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(UraniumUI.Controls.ExpanderView.IsExpanded))
-            MainThread.BeginInvokeOnMainThread(SyncKeywordHelpItems);
+            QueueDetailSectionSync();
     }
 
     private void OnRulingsExpanderPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(UraniumUI.Controls.ExpanderView.IsExpanded))
-            MainThread.BeginInvokeOnMainThread(SyncRulingsItems);
+            QueueDetailSectionSync();
     }
 
-    private void OnLegalityExpanderPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    /// <summary>Queue section binding until the current layout pass has finished.</summary>
+    private void QueueDetailSectionSync()
     {
-        if (e.PropertyName != nameof(UraniumUI.Controls.ExpanderView.IsExpanded))
+        if (_detailSectionSyncQueued)
             return;
 
-        // Binding the format rows during the expander's own layout pass can stall the page.
-        MainThread.BeginInvokeOnMainThread(RefreshOpenDetailSections);
+        _detailSectionSyncQueued = true;
+        Dispatcher.Dispatch(() =>
+        {
+            _detailSectionSyncQueued = false;
+            RefreshOpenDetailSections();
+        });
     }
 
     /// <summary>Rebuild any section the user already opened, including after a swipe to the next card.</summary>
     private void RefreshOpenDetailSections()
     {
-        if (LegalityExpander.IsExpanded)
-            _viewModel.EnsureLegalitiesLoaded();
-        SyncLegalityItems();
-        SyncRulingsItems();
-        SyncKeywordHelpItems();
-        if (_detailScrollY > 48)
-            _viewModel.RevealOtherPrintingsStrip();
+        if (_syncingDetailSections)
+        {
+            QueueDetailSectionSync();
+            return;
+        }
+
+        _syncingDetailSections = true;
+        try
+        {
+            SyncLegalities();
+            SyncPurchaseLinks();
+            SyncRulingsItems();
+            SyncKeywordHelpItems();
+            if (_detailScrollY > 48)
+                _viewModel.RevealOtherPrintingsStrip();
+        }
+        finally
+        {
+            _syncingDetailSections = false;
+        }
     }
 
     /// <summary>
@@ -213,10 +262,10 @@ public partial class CardDetailPage : ContentPage
     /// </summary>
     private void SyncKeywordHelpItems()
     {
-        if (KeywordHelpExpander.IsExpanded && _viewModel.HasKeywordHelp)
-            BindableLayout.SetItemsSource(KeywordHelpItems, _viewModel.KeywordHelpRows);
-        else
-            BindableLayout.SetItemsSource(KeywordHelpItems, Array.Empty<KeywordHelpRow>());
+        object source = KeywordHelpExpander.IsExpanded && _viewModel.HasKeywordHelp
+            ? _viewModel.KeywordHelpRows
+            : EmptyKeywordHelp;
+        SetBoundItems(KeywordHelpItems, source, ref _boundKeywordSource);
     }
 
     /// <summary>
@@ -224,22 +273,165 @@ public partial class CardDetailPage : ContentPage
     /// </summary>
     private void SyncRulingsItems()
     {
-        if (RulingsExpander.IsExpanded && _viewModel.HasRulings)
-            BindableLayout.SetItemsSource(RulingsItems, _viewModel.Card.Rulings);
-        else
-            BindableLayout.SetItemsSource(RulingsItems, Array.Empty<CardRuling>());
+        object source = RulingsExpander.IsExpanded && _viewModel.HasRulings
+            ? _viewModel.Card.Rulings
+            : EmptyRulings;
+        SetBoundItems(RulingsItems, source, ref _boundRulingsSource);
     }
 
-    /// <summary>Legality is a 21-format grid. Build those cells only while the section is open.</summary>
-    private void SyncLegalityItems()
+    /// <summary>
+    /// Reuse the 21 format cells. Recreating them through BindableLayout blocked the
+    /// detail page from appearing for about 400 ms on every open and swipe.
+    /// </summary>
+    private void SyncLegalities()
     {
-        if (LegalityExpander.IsExpanded)
-            _viewModel.EnsureLegalitiesLoaded();
+        var items = _viewModel.Legalities;
+        EnsureLegalityCells(items.Count);
 
-        if (LegalityExpander.IsExpanded && _viewModel.Legalities.Count > 0)
-            BindableLayout.SetItemsSource(LegalityItems, _viewModel.Legalities);
-        else
-            BindableLayout.SetItemsSource(LegalityItems, Array.Empty<LegalityItem>());
+        var nameColor = ResolveThemeColor("TextPrimary", Palette.TextPrimary);
+        for (int i = 0; i < _legalityCells.Count; i++)
+        {
+            var cell = _legalityCells[i];
+            if (i >= items.Count)
+            {
+                cell.Root.IsVisible = false;
+                continue;
+            }
+
+            var item = items[i];
+            var statusColor = LegalityStatusColor(item.Status);
+            cell.Root.IsVisible = true;
+            cell.Format.Text = item.Format;
+            cell.Format.TextColor = nameColor;
+            cell.Status.Text = item.StatusText;
+            cell.Status.TextColor = statusColor;
+            cell.Dot.Color = statusColor;
+        }
+    }
+
+    private void EnsureLegalityCells(int count)
+    {
+        while (_legalityCells.Count < count)
+        {
+            int index = _legalityCells.Count;
+            var cell = CreateLegalityCell();
+            Grid.SetColumn(cell.Root, index % 2);
+            Grid.SetRow(cell.Root, index / 2);
+            if (LegalityGrid.RowDefinitions.Count <= index / 2)
+                LegalityGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            LegalityGrid.Add(cell.Root);
+            _legalityCells.Add(cell);
+        }
+    }
+
+    private static LegalityCell CreateLegalityCell()
+    {
+        var dot = new BoxView
+        {
+            WidthRequest = 8,
+            HeightRequest = 8,
+            CornerRadius = 4,
+            VerticalOptions = LayoutOptions.Center
+        };
+        var format = new Label
+        {
+            FontSize = 14,
+            LineBreakMode = LineBreakMode.WordWrap,
+            VerticalOptions = LayoutOptions.Center
+        };
+        var status = new Label { FontSize = 11 };
+
+        var root = new Grid
+        {
+            RowDefinitions = [new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto)],
+            ColumnDefinitions = [new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star)],
+            ColumnSpacing = 8,
+            Padding = new Thickness(0, 6, 8, 6)
+        };
+        root.Add(dot, 0, 0);
+        root.Add(format, 1, 0);
+        root.Add(status, 1, 1);
+        return new LegalityCell(root, dot, format, status);
+    }
+
+    private static Color LegalityStatusColor(LegalityStatus status) => status switch
+    {
+        LegalityStatus.Legal => Palette.LegalGreen,
+        LegalityStatus.Banned => Palette.BannedRed,
+        LegalityStatus.Restricted => Palette.RestrictedYellow,
+        _ => Palette.TextSecondary
+    };
+
+    private static Color ResolveThemeColor(string key, Color fallback)
+    {
+        if (Application.Current?.Resources.TryGetValue(key, out var value) == true && value is Color color)
+            return color;
+        return fallback;
+    }
+
+    private readonly record struct LegalityCell(Grid Root, BoxView Dot, Label Format, Label Status);
+
+    private readonly List<Border> _purchaseChips = [];
+
+    /// <summary>Reuse buy-link chips. BindableLayout spent about 60 ms inflating four chips on each open.</summary>
+    private void SyncPurchaseLinks()
+    {
+        var links = _viewModel.PurchaseLinks;
+        while (_purchaseChips.Count < links.Count)
+        {
+            var chip = CreatePurchaseChip();
+            PurchaseLinksHost.Add(chip);
+            _purchaseChips.Add(chip);
+        }
+
+        var labelColor = ResolveThemeColor("Primary", Palette.Accent);
+        for (int i = 0; i < _purchaseChips.Count; i++)
+        {
+            var chip = _purchaseChips[i];
+            if (i >= links.Count)
+            {
+                chip.IsVisible = false;
+                continue;
+            }
+
+            chip.IsVisible = true;
+            if (chip.Content is Label label)
+                label.Text = links[i].Label;
+            chip.GestureRecognizers.Clear();
+            var url = links[i].Url;
+            chip.GestureRecognizers.Add(new TapGestureRecognizer
+            {
+                Command = _viewModel.OpenLinkCommand,
+                CommandParameter = url
+            });
+        }
+    }
+
+    private Border CreatePurchaseChip()
+    {
+        var label = new Label
+        {
+            FontSize = 14,
+            TextColor = ResolveThemeColor("Primary", Palette.Accent)
+        };
+        return new Border
+        {
+            Stroke = ResolveThemeColor("FilterHairline", Palette.TextSecondary),
+            StrokeThickness = 1,
+            StrokeShape = new RoundRectangle { CornerRadius = 18 },
+            BackgroundColor = ResolveThemeColor("CardBackground", Palette.TextSecondary),
+            Padding = new Thickness(16, 10),
+            Content = label
+        };
+    }
+
+    private static void SetBoundItems(BindableObject layout, object source, ref object? boundSource)
+    {
+        if (ReferenceEquals(boundSource, source))
+            return;
+
+        boundSource = source;
+        BindableLayout.SetItemsSource(layout, (System.Collections.IEnumerable)source);
     }
 
     private void OnCardImagePaint(object? sender, SKPaintSurfaceEventArgs e)
@@ -273,6 +465,20 @@ public partial class CardDetailPage : ContentPage
         var rarityColor = _viewModel.RarityColor.ToSKColor();
 
         SetSvgCache.DrawSymbol(canvas, setCode, e.Info.Rect, rarityColor);
+    }
+
+    private void OnChooseLegalityFormatsClicked(object? sender, EventArgs e) =>
+        SafeAsync.Run(OnChooseLegalityFormatsClickedAsync, "CardDetail.ChooseFormats");
+
+    private async Task OnChooseLegalityFormatsClickedAsync()
+    {
+        var page = _serviceProvider.GetRequiredService<LegalityFormatsPage>();
+        await Navigation.PushModalAsync(page);
+        var selected = await page.WaitForResultAsync();
+        if (selected is null)
+            return;
+
+        LegalityDisplayPreferences.SetSelectedFormats(selected);
     }
 
     private void OnAddClicked(object? sender, EventArgs e) =>
