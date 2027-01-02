@@ -11,7 +11,7 @@
              xmlns:deckbrowse="clr-namespace:AetherVault.Services.DeckBuilder;assembly=AetherVault"
              x:Class="AetherVault.Pages.DeckAddCardsPage"
              x:DataType="vm:DeckAddCardsViewModel"
-             Title="Add cards"
+             Title="{Binding AddCardsPageTitle}"
              BackgroundColor="{StaticResource Background}">
 
     <!-- Search + one chips row (suggestions / strategy / themes / lists) + grid + bottom staging dock. -->
@@ -37,7 +37,7 @@
                             MinimumWidthRequest="56"
                             VerticalOptions="Center" />
                     <material:TextField Grid.Column="1"
-                                        Title="Search"
+                                        Title="{Binding AddCardSearchFieldTitle}"
                                         Text="{Binding AddCardSearchText, Mode=TwoWay}"
                                         ReturnCommand="{Binding AddCardSearchCommand}"
                                         BackgroundColor="{StaticResource CardBackground}"
@@ -163,7 +163,7 @@
                 </Border>
 
                 <!-- Suggestion results caption -->
-                <Label Text="{x:Static constants:UserMessages.DeckAddSuggestionsCaption}"
+                <Label Text="{Binding AddCardResultsCaption}"
                        FontSize="11"
                        TextColor="{StaticResource Accent}"
                        LineBreakMode="WordWrap"
@@ -180,7 +180,7 @@
                                IsVisible="{Binding IsAddCardResultsEmpty, Converter={StaticResource InvertedBool}}"
                                VerticalOptions="Fill"
                                HorizontalOptions="Fill" />
-            <Label Text="{x:Static constants:UserMessages.DeckAddResultsEmpty}"
+            <Label Text="{Binding AddCardResultsEmptyText}"
                    FontSize="13"
                    TextColor="{StaticResource TextSecondary}"
                    HorizontalTextAlignment="Center"

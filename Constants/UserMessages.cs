@@ -166,6 +166,14 @@ public static class UserMessages
     /// <summary>Deck editor — floating add affordance (opens add-cards flow).</summary>
     public const string DeckDetailFabAddCards = "Add cards";
 
+    /// <summary>Empty commander deck — pick a commander before filling the 99.</summary>
+    public const string DeckEmptyChooseCommanderHint =
+        "Pick a legal commander first. Then you can add the rest of the deck.";
+
+    /// <summary>Empty constructed / commander-already-set deck.</summary>
+    public const string DeckEmptyAddCardsHint =
+        "Follow the chips above, or jump straight in — search any card and add it here.";
+
     /// <summary>Toast when a Trim next-step chip turns on selection mode.</summary>
     public const string DeckTrimSelectionHint = "Select cards, then use the toolbar to remove or move them.";
 
@@ -219,6 +227,28 @@ public static class UserMessages
 
     public const string DeckAddResultsEmpty =
         "No results yet. Type to search, or tap a chip for suggestions, deck themes, and popular lists.";
+
+    public const string DeckAddCommanderResultsEmpty =
+        "No commanders yet. Type a name to search legal commanders.";
+
+    public const string DeckAddSearchCommandersTitle = "Search commanders";
+
+    public const string DeckAddSearchCardsTitle = "Search";
+
+    /// <summary>Add-cards — caption when commander-mode results are legal commander suggestions.</summary>
+    public const string DeckAddCommanderSuggestionsCaption = "Legal commanders — tap a card to set it";
+
+    public const string DeckAddPageTitle = "Add cards";
+
+    public const string DeckAddCommanderPageTitle = "Choose a commander";
+
+    public const string DeckAddStagedDoneTitle = "Staged cards";
+
+    public const string DeckAddStagedDoneMessage = "These cards are not in the deck yet.";
+
+    public const string DeckAddStagedDoneAdd = "Add to deck";
+
+    public const string DeckAddStagedDoneDiscard = "Discard";
 
     /// <summary>Add-cards — chip that loads scored suggestions for this deck.</summary>
     public const string DeckAddSuggestionsChip = "For your deck";
