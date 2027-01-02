@@ -541,7 +541,7 @@
                     TextColor="{StaticResource OnPrimary}" />
 
             <Button Grid.Column="1"
-                    Text="Deck"
+                    Text="Add to deck"
                     Clicked="OnAddToDeckClicked"
                     BackgroundColor="Transparent"
                     BorderColor="{StaticResource Primary}"
@@ -549,8 +549,8 @@
                     CornerRadius="24"
                     TextColor="{StaticResource Primary}"
                     HeightRequest="48"
-                    FontSize="15"
-                    Padding="18,0" />
+                    FontSize="14"
+                    Padding="12,0" />
 
             <Button Grid.Column="2"
                     Text="Remove"

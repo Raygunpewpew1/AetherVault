@@ -8,14 +8,14 @@ public record AddToDeckResult(int DeckId, string DeckName, string Section, int Q
 
 public partial class AddToDeckPage : ContentPage
 {
-    private static readonly string[] SectionOptions = ["Main", "Sideboard", "Commander"];
-
     private readonly DeckBuilderService _deckService;
     private readonly IServiceProvider _serviceProvider;
     private int _quantity = 1;
     private List<DeckEntity> _decks = [];
     private List<string> _deckLabels = [];
     private readonly TaskCompletionSource<AddToDeckResult?> _tcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private bool _suppressPickerEvents;
+    private bool _awaitingCreateResult;
 
     /// <summary>Set by caller after resolving from DI; used when opening for a specific card.</summary>
     public string CardUuid { get; set; } = "";
@@ -36,10 +36,19 @@ public partial class AddToDeckPage : ContentPage
         InitializeComponent();
         _deckService = deckService;
         _serviceProvider = serviceProvider;
-        SectionPicker.ItemsSource = SectionOptions;
-        SectionPicker.SelectedItem = SectionOptions[0];
-        SectionPicker.SelectedItemChanged += (_, _) => UpdateConfirmText();
-        DeckPicker.SelectedItemChanged += (_, _) => UpdateConfirmText();
+        ApplySectionOptions(DeckFormat.Standard, requestedSection: DeckFormatRules.AddToDeckMainSection);
+        SectionPicker.SelectedItemChanged += (_, _) =>
+        {
+            if (!_suppressPickerEvents)
+                UpdateConfirmText();
+        };
+        DeckPicker.SelectedItemChanged += (_, _) =>
+        {
+            if (_suppressPickerEvents)
+                return;
+            RefreshSectionsForSelectedDeck();
+            UpdateConfirmText();
+        };
     }
 
     protected override void OnAppearing()
@@ -100,55 +109,54 @@ public partial class AddToDeckPage : ContentPage
         NoDeckPanel.IsVisible = !hasDecks;
         DeckPickerPanel.IsVisible = hasDecks;
 
-        DeckPicker.ItemsSource = _deckLabels;
-
-        if (!hasDecks)
+        _suppressPickerEvents = true;
+        try
         {
-            DeckPicker.SelectedItem = null;
-            UpdateConfirmText();
-            return;
-        }
+            DeckPicker.ItemsSource = _deckLabels;
 
-        int indexToSelect = 0;
-
-        if (InitialDeckId.HasValue)
-        {
-            int idx = _decks.FindIndex(d => d.Id == InitialDeckId.Value);
-            if (idx >= 0)
-                indexToSelect = idx;
-        }
-        else
-        {
-            var (lastDeckId, _) = _deckService.GetLastSelection();
-            if (lastDeckId.HasValue)
+            if (!hasDecks)
             {
-                int lastIdx = _decks.FindIndex(d => d.Id == lastDeckId.Value);
-                if (lastIdx >= 0)
-                    indexToSelect = lastIdx;
+                DeckPicker.SelectedItem = null;
+                ApplySectionOptions(DeckFormat.Standard, requestedSection: DeckFormatRules.AddToDeckMainSection);
+                UpdateConfirmText();
+                return;
             }
+
+            int indexToSelect = 0;
+
+            if (InitialDeckId.HasValue)
+            {
+                int idx = _decks.FindIndex(d => d.Id == InitialDeckId.Value);
+                if (idx >= 0)
+                    indexToSelect = idx;
+            }
+            else
+            {
+                var (lastDeckId, _) = _deckService.GetLastSelection();
+                if (lastDeckId.HasValue)
+                {
+                    int lastIdx = _decks.FindIndex(d => d.Id == lastDeckId.Value);
+                    if (lastIdx >= 0)
+                        indexToSelect = lastIdx;
+                }
+            }
+
+            DeckPicker.SelectedItem = _deckLabels[indexToSelect];
+
+            string? section = string.IsNullOrWhiteSpace(InitialSection) ? null : InitialSection;
+            if (string.IsNullOrWhiteSpace(section))
+            {
+                var (_, lastSection) = _deckService.GetLastSelection();
+                section = lastSection;
+            }
+
+            RefreshSectionsForSelectedDeck(section);
+            UpdateConfirmText();
         }
-
-        DeckPicker.SelectedItem = _deckLabels[indexToSelect];
-
-        string? section = string.IsNullOrWhiteSpace(InitialSection) ? null : InitialSection;
-        if (string.IsNullOrWhiteSpace(section))
+        finally
         {
-            var (_, lastSection) = _deckService.GetLastSelection();
-            section = lastSection;
+            _suppressPickerEvents = false;
         }
-
-        if (!string.IsNullOrWhiteSpace(section))
-        {
-            string? match = SectionOptions.FirstOrDefault(s =>
-                string.Equals(s, section, StringComparison.OrdinalIgnoreCase));
-            SectionPicker.SelectedItem = match ?? SectionOptions[0];
-        }
-        else if (SectionPicker.SelectedItem is null)
-        {
-            SectionPicker.SelectedItem = SectionOptions[0];
-        }
-
-        UpdateConfirmText();
     }
 
     protected override void OnDisappearing()
@@ -156,7 +164,9 @@ public partial class AddToDeckPage : ContentPage
         base.OnDisappearing();
         QuantitySelector.QuantityChanged -= OnQuantitySelectorQuantityChanged;
         QuantitySelector.EditRequested -= OnQuantitySelectorEditRequested;
-        if (!_tcs.Task.IsCompleted)
+        // Pushing Create deck can hide this modal. Keep waiting so a new deck can
+        // still receive the card instead of treating the hide as a cancel.
+        if (!_awaitingCreateResult && !_tcs.Task.IsCompleted)
             _tcs.TrySetResult(null);
     }
 
@@ -172,7 +182,46 @@ public partial class AddToDeckPage : ContentPage
     }
 
     private string GetSelectedSection() =>
-        SectionPicker.SelectedItem as string ?? "Main";
+        SectionPicker.SelectedItem as string ?? DeckFormatRules.AddToDeckMainSection;
+
+    private DeckEntity? GetSelectedDeck()
+    {
+        if (DeckPicker.SelectedItem is not string label)
+            return null;
+
+        int index = _deckLabels.IndexOf(label);
+        if (index < 0 || index >= _decks.Count)
+            return null;
+
+        return _decks[index];
+    }
+
+    private void RefreshSectionsForSelectedDeck(string? requestedSection = null)
+    {
+        var deck = GetSelectedDeck();
+        var format = deck is null
+            ? DeckFormat.Standard
+            : EnumExtensions.ParseDeckFormat(deck.Format);
+        ApplySectionOptions(format, requestedSection ?? GetSelectedSection());
+    }
+
+    private void ApplySectionOptions(DeckFormat format, string? requestedSection)
+    {
+        var options = DeckFormatRules.AddToDeckSections(format);
+        string selected = DeckFormatRules.ResolveAddToDeckSection(requestedSection, format);
+
+        bool wasSuppressed = _suppressPickerEvents;
+        _suppressPickerEvents = true;
+        try
+        {
+            SectionPicker.ItemsSource = options.ToList();
+            SectionPicker.SelectedItem = selected;
+        }
+        finally
+        {
+            _suppressPickerEvents = wasSuppressed;
+        }
+    }
 
     private void OnQuickAddOneClicked(object? sender, EventArgs e)
     {
@@ -201,10 +250,34 @@ public partial class AddToDeckPage : ContentPage
     private async Task OnCreateDeckClickedAsync()
     {
         var modal = _serviceProvider.GetRequiredService<CreateDeckPage>();
-        await Navigation.PushModalAsync(modal);
-        int? newId = await modal.WaitForResultAsync();
-        if (newId.HasValue)
+        _awaitingCreateResult = true;
+        try
+        {
+            await Navigation.PushModalAsync(modal);
+            int? newId = await modal.WaitForResultAsync();
+            if (!newId.HasValue)
+                return;
+
+            InitialDeckId = newId;
             await LoadDecksAsync();
+
+            var deck = _decks.FirstOrDefault(d => d.Id == newId.Value);
+            if (deck is null)
+                return;
+
+            var format = EnumExtensions.ParseDeckFormat(deck.Format);
+            string section = DeckFormatRules.ResolveAddToDeckSection(
+                string.IsNullOrWhiteSpace(InitialSection) ? DeckFormatRules.AddToDeckMainSection : InitialSection,
+                format);
+            int quantity = Math.Max(1, QuantitySelector.Quantity > 0 ? QuantitySelector.Quantity : _quantity);
+
+            _tcs.TrySetResult(new AddToDeckResult(deck.Id, deck.Name, section, quantity));
+            await Navigation.PopModalAsync();
+        }
+        finally
+        {
+            _awaitingCreateResult = false;
+        }
     }
 
     private void OnConfirmClicked(object? sender, EventArgs e) =>
@@ -212,21 +285,16 @@ public partial class AddToDeckPage : ContentPage
 
     private async Task OnConfirmClickedAsync()
     {
-        if (DeckPicker.SelectedItem is not string label)
+        var deck = GetSelectedDeck();
+        if (deck is null)
         {
             await DisplayAlertAsync(UserMessages.NoDeckTitle, UserMessages.PleaseSelectDeck, "OK");
             return;
         }
 
-        int index = _deckLabels.IndexOf(label);
-        if (index < 0 || index >= _decks.Count)
-        {
-            await DisplayAlertAsync(UserMessages.NoDeckTitle, UserMessages.PleaseSelectDeck, "OK");
-            return;
-        }
-
-        var deck = _decks[index];
-        string section = GetSelectedSection();
+        string section = DeckFormatRules.ResolveAddToDeckSection(
+            GetSelectedSection(),
+            EnumExtensions.ParseDeckFormat(deck.Format));
         _tcs.TrySetResult(new AddToDeckResult(deck.Id, deck.Name, section, QuantitySelector.Quantity));
         await Navigation.PopModalAsync();
     }
