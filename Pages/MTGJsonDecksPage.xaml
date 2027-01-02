@@ -6,7 +6,7 @@
              xmlns:models="clr-namespace:AetherVault.Models"
              xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
              x:Class="AetherVault.Pages.MtgJsonDecksPage"
-             Title="Sample Decks"
+             Title="Explore"
              BackgroundColor="{StaticResource Background}"
              Shell.TabBarIsVisible="False"
              x:DataType="vm:MtgJsonDecksViewModel">
@@ -19,7 +19,7 @@
                        WidthRequest="32"
                        HeightRequest="22"
                        Aspect="AspectFit" />
-                <Label Text="Decks provided by MTGJSON"
+                <Label Text="Sample decks by product"
                        FontSize="18"
                        FontAttributes="Bold"
                        TextColor="{StaticResource TextPrimary}"
@@ -60,7 +60,7 @@
                         VerticalOptions="Center" />
             </Grid>
             <Entry Text="{Binding SearchText, Mode=TwoWay}"
-                   Placeholder="Search by name, type, or code"
+                   Placeholder="Search by name, product, type, or code"
                    PlaceholderColor="{StaticResource TextSecondary}"
                    TextColor="{StaticResource TextPrimary}"
                    BackgroundColor="{StaticResource Surface}" />
@@ -75,16 +75,37 @@
                        TextColor="{Binding StatusTextColor}"
                        VerticalOptions="Center" />
             </HorizontalStackLayout>
+            <Label Text="Tap a deck to preview the list, then Import."
+                   FontSize="12"
+                   TextColor="{StaticResource TextSecondary}" />
         </VerticalStackLayout>
 
-        <!-- List: show FilteredDecks when search is active, else Decks -->
         <CollectionView Grid.Row="2"
                          x:Name="DeckList"
-                         ItemsSource="{Binding FilteredDecks}"
+                         ItemsSource="{Binding FilteredDeckGroups}"
+                         IsGrouped="True"
                          SelectionMode="Single"
                          SelectionChanged="OnDeckSelectionChanged"
                          Margin="0,0,0,8"
                          EmptyView="No decks. Tap Refresh to load the catalog.">
+            <CollectionView.GroupHeaderTemplate>
+                <DataTemplate x:DataType="models:MtgJsonDeckProductGroup">
+                    <Grid Padding="16,16,16,6"
+                          RowDefinitions="Auto,Auto"
+                          BackgroundColor="{StaticResource Background}">
+                        <Label Grid.Row="0"
+                               Text="{Binding HeaderText}"
+                               FontSize="16"
+                               FontAttributes="Bold"
+                               TextColor="{StaticResource TextPrimary}" />
+                        <Label Grid.Row="1"
+                               Text="{Binding Subtitle}"
+                               FontSize="12"
+                               TextColor="{StaticResource TextSecondary}"
+                               Margin="0,2,0,0" />
+                    </Grid>
+                </DataTemplate>
+            </CollectionView.GroupHeaderTemplate>
             <CollectionView.ItemTemplate>
                 <DataTemplate x:DataType="models:MtgJsonDeckListEntry">
                     <Border Style="{StaticResource CardStyle}"
