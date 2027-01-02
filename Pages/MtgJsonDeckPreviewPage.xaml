@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:AetherVault.ViewModels"
+             xmlns:core="clr-namespace:AetherVault.Core"
+             x:Class="AetherVault.Pages.MtgJsonDeckPreviewPage"
+             Title="Preview"
+             BackgroundColor="{StaticResource Background}"
+             Shell.TabBarIsVisible="False"
+             x:DataType="vm:MtgJsonDeckPreviewViewModel">
+
+    <Grid RowDefinitions="Auto,*,Auto"
+          Padding="16,12">
+        <VerticalStackLayout Grid.Row="0"
+                             Spacing="6"
+                             Margin="0,0,0,12">
+            <Label Text="{Binding DeckName}"
+                   FontSize="22"
+                   FontAttributes="Bold"
+                   TextColor="{StaticResource TextPrimary}" />
+            <Label Text="{Binding DeckMeta}"
+                   FontSize="13"
+                   TextColor="{StaticResource TextSecondary}" />
+            <HorizontalStackLayout Spacing="8"
+                                   VerticalOptions="Center">
+                <ActivityIndicator IsRunning="{Binding IsBusy}"
+                                   IsVisible="{Binding IsBusy}"
+                                   HeightRequest="16"
+                                   WidthRequest="16"
+                                   Color="{StaticResource Accent}" />
+                <Label Text="{Binding StatusDisplayText}"
+                       FontSize="13"
+                       TextColor="{Binding StatusTextColor}"
+                       VerticalOptions="Center" />
+            </HorizontalStackLayout>
+        </VerticalStackLayout>
+
+        <CollectionView Grid.Row="1"
+                        ItemsSource="{Binding Groups}"
+                        IsGrouped="True"
+                        SelectionMode="None"
+                        EmptyView="Loading sample list…">
+            <CollectionView.GroupHeaderTemplate>
+                <DataTemplate x:DataType="core:MtgJsonDeckPreviewGroup">
+                    <Label Text="{Binding HeaderText}"
+                           FontSize="16"
+                           FontAttributes="Bold"
+                           TextColor="{StaticResource TextPrimary}"
+                           Padding="4,14,4,6" />
+                </DataTemplate>
+            </CollectionView.GroupHeaderTemplate>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="core:MtgJsonDeckPreviewLine">
+                    <Label Text="{Binding DisplayText}"
+                           FontSize="14"
+                           TextColor="{StaticResource TextPrimary}"
+                           Padding="4,6" />
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+
+        <Button Grid.Row="2"
+                Text="Import"
+                Command="{Binding ImportCommand}"
+                IsEnabled="{Binding CanImport}"
+                BackgroundColor="{StaticResource Accent}"
+                TextColor="{StaticResource OnPrimary}"
+                FontAttributes="Bold"
+                CornerRadius="12"
+                HeightRequest="48"
+                Margin="0,12,0,0" />
+    </Grid>
+</ContentPage>

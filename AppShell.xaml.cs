@@ -25,6 +25,7 @@ public partial class AppShell : Shell
         Routing.RegisterRoute("carddetail", typeof(CardDetailPage));
         Routing.RegisterRoute("deckdetail", typeof(DeckDetailPage));
         Routing.RegisterRoute("mtgjsondecks", typeof(MtgJsonDecksPage));
+        Routing.RegisterRoute("mtgjsondeckpreview", typeof(MtgJsonDeckPreviewPage));
 
         WireAllTabs(searchPage, collectionPage, statsPage, decksPage, settingsPage);
     }

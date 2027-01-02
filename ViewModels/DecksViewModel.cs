@@ -173,7 +173,21 @@ public partial class DecksViewModel : BaseViewModel
         {
             var result = await FilePickerHelper.PickDeckImportFileAsync("Select a deck file to import (CSV or TXT)");
             if (result == null) return;
+            await ImportPickedFileAsync(result);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogStuff($"Failed to import decks: {ex.Message}", LogLevel.Error);
+            StatusIsError = true;
+            StatusMessage = UserMessages.ImportFailed(ex.Message);
+        }
+    }
 
+    public async Task ImportPickedFileAsync(FileResult result)
+    {
+        if (IsBusy) return;
+        try
+        {
             await RunDeckImportAsync(
                 "file",
                 progress => Task.Run(async () =>
@@ -237,6 +251,10 @@ public partial class DecksViewModel : BaseViewModel
                 if (details != null)
                     await _dialogService.DisplayAlertAsync(StatusMessage, details, "OK");
             });
+
+            int? openId = DeckImportOpenTarget.FromResult(importResult);
+            if (openId.HasValue)
+                await ShellDeckDetailNavigation.GoToAsync(openId.Value);
         }
         catch (Exception ex)
         {

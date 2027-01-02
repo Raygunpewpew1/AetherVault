@@ -125,6 +125,11 @@ public static class UserMessages
     public const string MtgJsonDeckImportFailed = "Could not import deck.";
     public const string NoDecksToExport = "No decks to export.";
 
+    public const string ImportDeckSheetTitle = "Import deck";
+    public const string ImportDeckPasteEmpty = "Paste a deck list first.";
+    public const string ImportDeckLinkEmpty = "Paste a deck link first.";
+    public const string ImportDeckPreviewFailed = "Could not load this sample deck.";
+
     /// <summary>Decks hub — action sheet title for import/export/discovery.</summary>
     public const string DeckToolsActionSheetTitle = "Import or export decks";
 
