@@ -1,6 +1,8 @@
 using AetherVault.Models;
 using Dapper;
 using Microsoft.Data.Sqlite;
+using System.Text;
+
 namespace AetherVault.Data;
 
 /// <summary>
@@ -186,6 +188,66 @@ public class DeckRepository : IDeckRepository
         return await _databaseManager.RunWithCollectionLockAsync(() =>
             _databaseManager.CollectionConnection.ExecuteScalarAsync<int>(
                 SqlQueries.DeckGetCardCount, new { DeckId = deckId }));
+    }
+
+    public async Task<List<DeckCardClaim>> GetDecksClaimingCardAsync(string cardId)
+    {
+        if (string.IsNullOrEmpty(cardId) || !_databaseManager.IsConnected)
+            return [];
+
+        return await _databaseManager.RunWithCollectionLockAsync(async () =>
+        {
+            var result = await _databaseManager.CollectionConnection.QueryAsync<DeckCardClaim>(
+                SqlQueries.DeckGetClaimsByCard,
+                new { CardId = cardId });
+            return result.ToList();
+        });
+    }
+
+    public async Task<Dictionary<string, List<DeckCardClaim>>> GetCardAllocationsAsync(IEnumerable<string> cardIds)
+    {
+        var distinct = cardIds
+            .Where(static u => !string.IsNullOrEmpty(u))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+
+        var map = new Dictionary<string, List<DeckCardClaim>>(distinct.Length, StringComparer.Ordinal);
+        foreach (var id in distinct)
+            map[id] = [];
+
+        if (distinct.Length == 0 || !_databaseManager.IsConnected)
+            return map;
+
+        return await _databaseManager.RunWithCollectionLockAsync(async () =>
+        {
+            // Microsoft.Data.Sqlite does not accept Dapper's "IN @uuids" expansion; build explicit placeholders.
+            var sql = new StringBuilder(SqlQueries.DeckGetClaimsByCardsPrefix);
+            var dp = new DynamicParameters();
+            for (int i = 0; i < distinct.Length; i++)
+            {
+                if (i > 0) sql.Append(',');
+                string p = $"p{i}";
+                sql.Append('@').Append(p);
+                dp.Add(p, distinct[i]);
+            }
+
+            sql.Append(SqlQueries.DeckGetClaimsByCardsSuffix);
+            var rows = await _databaseManager.CollectionConnection.QueryAsync<DeckCardClaim>(sql.ToString(), dp);
+            foreach (var row in rows)
+            {
+                if (string.IsNullOrEmpty(row.CardId))
+                    continue;
+                if (!map.TryGetValue(row.CardId, out var claims))
+                {
+                    claims = [];
+                    map[row.CardId] = claims;
+                }
+
+                claims.Add(row);
+            }
+
+            return map;
+        });
     }
 
     public async Task ApplyMutationsAsync(int deckId, IReadOnlyList<DeckCardPersistenceMutation> mutations)

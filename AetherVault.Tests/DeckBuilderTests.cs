@@ -822,6 +822,43 @@ public class MockDeckRepository : IDeckRepository
         return Task.FromResult(_deckCards.Where(c => c.DeckId == deckId).Sum(c => c.Quantity));
     }
 
+    public Task<List<DeckCardClaim>> GetDecksClaimingCardAsync(string cardId)
+    {
+        if (string.IsNullOrEmpty(cardId))
+            return Task.FromResult(new List<DeckCardClaim>());
+
+        return Task.FromResult(BuildClaims([cardId]).GetValueOrDefault(cardId) ?? []);
+    }
+
+    public Task<Dictionary<string, List<DeckCardClaim>>> GetCardAllocationsAsync(IEnumerable<string> cardIds)
+    {
+        return Task.FromResult(BuildClaims(cardIds));
+    }
+
+    private Dictionary<string, List<DeckCardClaim>> BuildClaims(IEnumerable<string> cardIds)
+    {
+        var distinct = cardIds.Where(static u => !string.IsNullOrEmpty(u)).Distinct(StringComparer.Ordinal).ToArray();
+        var map = new Dictionary<string, List<DeckCardClaim>>(StringComparer.Ordinal);
+        foreach (var id in distinct)
+            map[id] = [];
+
+        foreach (var group in _deckCards
+            .Where(c => map.ContainsKey(c.CardId))
+            .GroupBy(c => (c.CardId, c.DeckId)))
+        {
+            var deck = _decks.FirstOrDefault(d => d.Id == group.Key.DeckId);
+            map[group.Key.CardId].Add(new DeckCardClaim
+            {
+                DeckId = group.Key.DeckId,
+                DeckName = deck?.Name ?? "",
+                CardId = group.Key.CardId,
+                Quantity = group.Sum(c => c.Quantity)
+            });
+        }
+
+        return map;
+    }
+
     public Task ApplyMutationsAsync(int deckId, IReadOnlyList<DeckCardPersistenceMutation> mutations)
     {
         foreach (var m in mutations)
