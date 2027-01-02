@@ -62,6 +62,14 @@ public partial class CardDetailPage : ContentPage
         _viewModel.BackNavigationAsync = dismissModalAsync;
     }
 
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+        // Returning from a deck (or another page) can change claimed copies.
+        if (!string.IsNullOrEmpty(_viewModel.Card?.Uuid))
+            SafeAsync.Run(_viewModel.RefreshDeckClaimsAsync, "CardDetail.RefreshDeckClaims");
+    }
+
     protected override void OnDisappearing()
     {
         _viewModel.BackNavigationAsync = null;
@@ -243,6 +251,7 @@ public partial class CardDetailPage : ContentPage
             {
                 _viewModel.StatusIsError = false;
                 _viewModel.StatusMessage = UserMessages.CardAddedToDeck(result.Quantity, _viewModel.Card.Name, result.DeckName);
+                await _viewModel.RefreshDeckClaimsAsync();
             }
         }
     }
