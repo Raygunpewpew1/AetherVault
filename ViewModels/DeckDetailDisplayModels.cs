@@ -23,6 +23,14 @@ public partial class DeckCardDisplayItem : ObservableObject
     [ObservableProperty]
     public partial int OwnedQuantity { get; set; }
 
+    /// <summary>Copies of this printing claimed by every other deck (sections already summed).</summary>
+    [ObservableProperty]
+    public partial int ClaimedElsewhere { get; set; }
+
+    /// <summary>Copies of this printing claimed by the deck being edited, summed across sections.</summary>
+    [ObservableProperty]
+    public partial int ClaimedByThisDeck { get; set; }
+
     public string DisplayName => Card?.Name ?? Entity.CardId;
     public string ManaCostText => Card?.ManaCost ?? "";
     public string CardTypeText => Card?.CardType ?? "";
@@ -53,15 +61,38 @@ public partial class DeckCardDisplayItem : ObservableObject
     public string DeckLinePriceDisplay =>
         !PricePreferences.PricesDataEnabled ? "" : PriceDisplayHelper.GetDeckLinePriceDisplay(PriceData, Entity.Quantity);
 
+    /// <summary>Owned / claimed elsewhere / free for this printing UUID.</summary>
+    public DeckCopyAllocation CopyAllocation =>
+        DeckCopyAllocationMath.FromCounts(OwnedQuantity, ClaimedByThisDeck, ClaimedElsewhere);
+
     /// <summary>Short collection hint for list rows.</summary>
-    public string OwnedShortText => OwnedQuantity <= 0 ? "Not owned" : $"Own {OwnedQuantity}";
+    public string OwnedShortText => CopyAllocation.RowLabel;
 
-    /// <summary>True when the deck plays more copies than the user owns (both must be &gt; 0).</summary>
-    public bool IsOverCollection => OwnedQuantity > 0 && Entity.Quantity > OwnedQuantity;
+    /// <summary>True when claimed copies across all decks exceed owned copies of this printing.</summary>
+    public bool IsOverAllocated => CopyAllocation.IsOverAllocated;
 
-    partial void OnOwnedQuantityChanged(int value)
+    /// <summary>Alias kept for the previous one-deck over-collection flag.</summary>
+    public bool IsOverCollection => IsOverAllocated;
+
+    public void ApplyCopyAllocation(DeckCopyAllocation allocation)
     {
+        OwnedQuantity = allocation.Owned;
+        ClaimedByThisDeck = allocation.ClaimedHere;
+        ClaimedElsewhere = allocation.ClaimedElsewhere;
+        NotifyCopyAllocationBindings();
+    }
+
+    partial void OnOwnedQuantityChanged(int value) => NotifyCopyAllocationBindings();
+
+    partial void OnClaimedElsewhereChanged(int value) => NotifyCopyAllocationBindings();
+
+    partial void OnClaimedByThisDeckChanged(int value) => NotifyCopyAllocationBindings();
+
+    private void NotifyCopyAllocationBindings()
+    {
+        OnPropertyChanged(nameof(CopyAllocation));
         OnPropertyChanged(nameof(OwnedShortText));
+        OnPropertyChanged(nameof(IsOverAllocated));
         OnPropertyChanged(nameof(IsOverCollection));
     }
 
@@ -82,6 +113,7 @@ public partial class DeckCardDisplayItem : ObservableObject
         Entity.Quantity = quantity;
         OnPropertyChanged(nameof(InDeckSummary));
         OnPropertyChanged(nameof(DeckQtyLabel));
+        OnPropertyChanged(nameof(IsOverAllocated));
         OnPropertyChanged(nameof(IsOverCollection));
         OnPropertyChanged(nameof(DeckLinePriceDisplay));
     }
