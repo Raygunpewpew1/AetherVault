@@ -21,6 +21,9 @@ public sealed class DeckImportResult
     /// <summary>Card lines intentionally left out (maybeboard / considering / tokens).</summary>
     public int SkippedCards { get; set; }
 
+    /// <summary>Ids of decks created by this import, in creation order.</summary>
+    public List<int> ImportedDeckIds { get; set; } = [];
+
     public bool HasProblems => Errors.Count > 0 || UnresolvedCards.Count > 0;
 }
 
@@ -364,6 +367,7 @@ public class DeckImporter
             }
 
             result.ImportedDecks++;
+            result.ImportedDeckIds.Add(deckId);
             await AddRowsToDeckAsync(deckId, deckName, rows, session, knownUuids, result, allowSetCommander: true).ConfigureAwait(false);
         }
     }

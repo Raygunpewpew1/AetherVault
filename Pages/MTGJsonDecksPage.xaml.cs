@@ -52,7 +52,10 @@ public partial class MtgJsonDecksPage : ContentPage
             Logger.LogStuff($"[MtgJsonDecks] Row selected file={entry.FileName}", LogLevel.Info);
             if (sender is CollectionView cv)
                 cv.SelectedItem = null;
-            await _viewModel.ImportDeckAsync(entry);
+
+            string file = Uri.EscapeDataString(entry.FileName ?? "");
+            string name = Uri.EscapeDataString(entry.Name ?? "");
+            await Shell.Current.GoToAsync($"mtgjsondeckpreview?fileName={file}&name={name}");
         }
     }
 }

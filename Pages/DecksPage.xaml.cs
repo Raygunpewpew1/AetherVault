@@ -137,24 +137,33 @@ public partial class DecksPage : ContentPage
         if (_viewModel.IsBusy)
             return;
 
-        const string cancel = "Cancel";
-        string pick = await DisplayActionSheetAsync(
-            UserMessages.DeckToolsActionSheetTitle,
-            cancel,
-            null,
-            UserMessages.DeckToolsImportFile,
-            UserMessages.DeckToolsImportLink,
-            UserMessages.DeckToolsPasteList,
-            UserMessages.DeckToolsExportAll);
+        var page = _serviceProvider.GetRequiredService<PasteDecklistPage>();
+        await Navigation.PushModalAsync(page);
+        var result = await page.WaitForResultAsync();
 
-        if (pick == UserMessages.DeckToolsImportFile)
-            await _viewModel.ImportDecks();
-        else if (pick == UserMessages.DeckToolsImportLink)
-            await OnImportFromUrlAsync();
-        else if (pick == UserMessages.DeckToolsPasteList)
-            await OnPasteDecklistAsync();
-        else if (pick == UserMessages.DeckToolsExportAll)
-            await _viewModel.ExportDecks();
+        switch (result.Kind)
+        {
+            case DeckImportSheetKind.PasteText when !string.IsNullOrWhiteSpace(result.Text):
+                await _viewModel.ImportDeckFromPlainTextAsync(result.Text);
+                break;
+            case DeckImportSheetKind.PasteLink when !string.IsNullOrWhiteSpace(result.Url):
+                await _viewModel.ImportDeckFromUrlAsync(result.Url);
+                break;
+            case DeckImportSheetKind.File when result.File != null:
+                await _viewModel.ImportPickedFileAsync(result.File);
+                break;
+        }
+    }
+
+    private void OnExportClicked(object? sender, EventArgs e) =>
+        SafeAsync.Run(OnExportClickedAsync, "Decks.OnExportClicked");
+
+    private async Task OnExportClickedAsync()
+    {
+        if (_viewModel.IsBusy)
+            return;
+
+        await _viewModel.ExportDecks();
     }
 
     private void OnExploreClicked(object? sender, EventArgs e) =>
@@ -166,37 +175,6 @@ public partial class DecksPage : ContentPage
             return;
 
         await Shell.Current.GoToAsync("mtgjsondecks");
-    }
-
-    private async Task OnImportFromUrlAsync()
-    {
-        if (_viewModel.IsBusy)
-            return;
-
-        string? url = await DisplayPromptAsync(
-            UserMessages.ImportDeckFromUrlTitle,
-            UserMessages.ImportDeckFromUrlPrompt,
-            accept: "Import",
-            cancel: "Cancel",
-            placeholder: "https://www.moxfield.com/decks/…",
-            maxLength: 512);
-
-        if (string.IsNullOrWhiteSpace(url))
-            return;
-
-        await _viewModel.ImportDeckFromUrlAsync(url.Trim());
-    }
-
-    private async Task OnPasteDecklistAsync()
-    {
-        if (_viewModel.IsBusy)
-            return;
-
-        var page = _serviceProvider.GetRequiredService<PasteDecklistPage>();
-        await Navigation.PushModalAsync(page);
-        string? text = await page.WaitForTextAsync();
-        if (!string.IsNullOrWhiteSpace(text))
-            await _viewModel.ImportDeckFromPlainTextAsync(text);
     }
 
     private void OnDeckSelectionChanged(object? sender, SelectionChangedEventArgs e) =>
