@@ -23,4 +23,37 @@ public static class DeckFormatRules
     public static int CommanderLikeDeckTargetTotal => DeckValidationConstants.CommanderLikeDeckTargetCards;
 
     public static int MaxConstructedSideboardCards => DeckValidationConstants.MaxConstructedSideboardCards;
+
+    public const string AddToDeckMainSection = "Main";
+    public const string AddToDeckSideboardSection = "Sideboard";
+    public const string AddToDeckCommanderSection = "Commander";
+
+    private static readonly string[] ConstructedAddToDeckSections =
+        [AddToDeckMainSection, AddToDeckSideboardSection];
+
+    private static readonly string[] CommanderZoneAddToDeckSections =
+        [AddToDeckMainSection, AddToDeckSideboardSection, AddToDeckCommanderSection];
+
+    /// <summary>Sections offered when adding a card to a deck of this format.</summary>
+    public static IReadOnlyList<string> AddToDeckSections(DeckFormat format) =>
+        format.UsesCommanderZone() ? CommanderZoneAddToDeckSections : ConstructedAddToDeckSections;
+
+    /// <summary>
+    /// Keeps <paramref name="requested"/> when that section exists for the format;
+    /// otherwise falls back to Main.
+    /// </summary>
+    public static string ResolveAddToDeckSection(string? requested, DeckFormat format)
+    {
+        var available = AddToDeckSections(format);
+        if (!string.IsNullOrWhiteSpace(requested))
+        {
+            foreach (var section in available)
+            {
+                if (string.Equals(section, requested, StringComparison.OrdinalIgnoreCase))
+                    return section;
+            }
+        }
+
+        return AddToDeckMainSection;
+    }
 }
