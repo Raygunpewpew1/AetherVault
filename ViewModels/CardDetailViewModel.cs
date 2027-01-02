@@ -1,4 +1,5 @@
 using AetherVault.Core;
+using AetherVault.Data;
 using AetherVault.Models;
 using AetherVault.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -13,6 +14,12 @@ public record PurchaseLink(string Label, string Url);
 
 /// <summary>Keyword from MTGJSON <c>keywords</c> plus a short in-app summary (or fallback text).</summary>
 public record KeywordHelpRow(string Keyword, string Summary);
+
+/// <summary>One deck that claims the printing currently shown on card detail.</summary>
+public record CardDetailDeckClaimRow(int DeckId, string DeckName, int Quantity)
+{
+    public string CopiesLabel => Quantity == 1 ? "1 copy" : $"{Quantity} copies";
+}
 
 public record LegalityItem(string Format, LegalityStatus Status)
 {
@@ -35,6 +42,7 @@ public partial class CardDetailViewModel : BaseViewModel
     private readonly ICatalogLifecycleService _catalog;
     private readonly ICardSearchService _cardSearch;
     private readonly ICollectionService _collection;
+    private readonly IDeckRepository _decks;
     private readonly IPriceService _prices;
     private readonly ImageDownloadService _images;
     private readonly CardGalleryContext _galleryContext;
@@ -128,6 +136,12 @@ public partial class CardDetailViewModel : BaseViewModel
 
     public bool ShowOtherPrintingsSection => IsOtherPrintingsLoading || OtherPrintingsTotalCount > 0;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDeckClaims))]
+    public partial List<CardDetailDeckClaimRow> DeckClaims { get; set; } = [];
+
+    public bool HasDeckClaims => DeckClaims.Count > 0;
+
     public bool ShowSeeAllPrintings => OtherPrintingDisplay.ShouldOfferSeeAll(OtherPrintingsTotalCount);
 
     public string SeeAllPrintingsLabel => $"See all ({OtherPrintingsTotalCount})";
@@ -183,6 +197,7 @@ public partial class CardDetailViewModel : BaseViewModel
         ICatalogLifecycleService catalog,
         ICardSearchService cardSearch,
         ICollectionService collection,
+        IDeckRepository decks,
         IPriceService prices,
         ImageDownloadService images,
         CardGalleryContext galleryContext,
@@ -194,6 +209,7 @@ public partial class CardDetailViewModel : BaseViewModel
         _catalog = catalog;
         _cardSearch = cardSearch;
         _collection = collection;
+        _decks = decks;
         _prices = prices;
         _images = images;
         _galleryContext = galleryContext;
@@ -256,6 +272,7 @@ public partial class CardDetailViewModel : BaseViewModel
         {
             CardImage = null;
             CardImageLoadFailed = false;
+            DeckClaims = [];
 
             // Load full card with rulings
             var mainCard = await _cardSearch.GetCardWithRulingsAsync(uuid);
@@ -331,7 +348,58 @@ public partial class CardDetailViewModel : BaseViewModel
         }
 
         if (loadSucceeded)
+        {
             _ = LoadOtherPrintingsAsync(uuid);
+            _ = LoadDeckClaimsAsync(uuid);
+        }
+    }
+
+    /// <summary>Reloads which decks claim the printing currently on screen.</summary>
+    public Task RefreshDeckClaimsAsync()
+    {
+        var uuid = Card?.Uuid;
+        if (string.IsNullOrEmpty(uuid))
+            return Task.CompletedTask;
+        return LoadDeckClaimsAsync(uuid);
+    }
+
+    private async Task LoadDeckClaimsAsync(string uuid)
+    {
+        try
+        {
+            var claims = await _decks.GetDecksClaimingCardAsync(uuid);
+            if (!string.Equals(Card.Uuid, uuid, StringComparison.Ordinal))
+                return;
+
+            var rows = claims
+                .Select(c => new CardDetailDeckClaimRow(c.DeckId, c.DeckName, c.Quantity))
+                .ToList();
+
+            await MainThread.InvokeOnMainThreadAsync(() =>
+            {
+                if (!string.Equals(Card.Uuid, uuid, StringComparison.Ordinal))
+                    return;
+                DeckClaims = rows;
+            });
+        }
+        catch (Exception ex)
+        {
+            Logger.LogStuff($"Deck claims load failed: {ex.Message}", LogLevel.Warning);
+            await MainThread.InvokeOnMainThreadAsync(() =>
+            {
+                if (string.Equals(Card.Uuid, uuid, StringComparison.Ordinal))
+                    DeckClaims = [];
+            });
+        }
+    }
+
+    [RelayCommand]
+    private async Task OpenClaimingDeck(CardDetailDeckClaimRow? row)
+    {
+        if (row is null || row.DeckId <= 0)
+            return;
+
+        await ShellDeckDetailNavigation.GoToAsync(row.DeckId);
     }
 
     private void UpdateCardDetails()
