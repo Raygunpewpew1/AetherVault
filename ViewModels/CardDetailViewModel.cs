@@ -35,6 +35,7 @@ public partial class CardDetailViewModel : BaseViewModel
     private int _loadGeneration;
     private bool _rulingsLoaded;
     private bool _otherPrintingsStripRevealed;
+    private string? _legalitiesUuid;
     private readonly ICatalogLifecycleService _catalog;
     private readonly ICardSearchService _cardSearch;
     private readonly ICollectionService _collection;
@@ -148,9 +149,6 @@ public partial class CardDetailViewModel : BaseViewModel
     [ObservableProperty]
     public partial List<LegalityItem> Legalities { get; set; } = [];
 
-    [ObservableProperty]
-    public partial string LegalityFormatsButtonText { get; set; } = "All formats";
-
     /// <summary>Union of <see cref="Card.Keywords"/> across all loaded faces, with glossary text where available.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasKeywordHelp))]
@@ -208,11 +206,7 @@ public partial class CardDetailViewModel : BaseViewModel
         _toast = toast;
         _otherPrintingsOpener = otherPrintingsOpener;
         _prices.OnPricesUpdated += HandlePricesUpdated;
-        LegalityDisplayPreferences.Changed += OnLegalityFormatsChanged;
     }
-
-    private void OnLegalityFormatsChanged(object? sender, EventArgs e) =>
-        MainThread.BeginInvokeOnMainThread(RefreshLegalities);
 
     private void HandlePricesUpdated()
     {
@@ -221,6 +215,11 @@ public partial class CardDetailViewModel : BaseViewModel
             if (Card != null && !string.IsNullOrEmpty(Card.Uuid))
             {
                 await LoadPriceAsync();
+                MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    OnPropertyChanged(nameof(CurrentFace));
+                    UpdateCardDetails();
+                });
             }
         }, "CardDetail.HandlePricesUpdated");
     }
@@ -235,7 +234,6 @@ public partial class CardDetailViewModel : BaseViewModel
         Interlocked.Increment(ref _loadGeneration);
         Interlocked.Increment(ref _imageLoadGeneration);
         _prices.OnPricesUpdated -= HandlePricesUpdated;
-        LegalityDisplayPreferences.Changed -= OnLegalityFormatsChanged;
         CardImage = null;
     }
 
@@ -266,7 +264,7 @@ public partial class CardDetailViewModel : BaseViewModel
             CardImage = null;
             CardImageLoadFailed = false;
 
-            // Show the card row and faces first. Rulings and printings wait.
+            // Show the card row and faces first. Rulings, printings, and legality cells wait.
             var package = await _cardSearch.GetFullCardPackageAsync(uuid);
             if (!IsLoadCurrent(generation)) return;
 
@@ -346,6 +344,7 @@ public partial class CardDetailViewModel : BaseViewModel
         _rulingsLoaded = false;
         OnPropertyChanged(nameof(HasRulings));
         Legalities = [];
+        _legalitiesUuid = null;
         PurchaseLinks = [];
         KeywordHelpRows = [];
         OtherPrintings = [];
@@ -399,6 +398,18 @@ public partial class CardDetailViewModel : BaseViewModel
         {
             Logger.LogStuff($"Card rulings load failed: {ex.Message}", LogLevel.Warning);
         }
+    }
+
+    /// <summary>Builds the format list the first time the legality section is opened.</summary>
+    public void EnsureLegalitiesLoaded()
+    {
+        if (string.IsNullOrEmpty(Card.Uuid))
+            return;
+        if (Legalities.Count > 0 && _legalitiesUuid == Card.Uuid)
+            return;
+
+        Legalities = GetLegalityList();
+        _legalitiesUuid = Card.Uuid;
     }
 
     /// <summary>Creates the printing thumbnails the first time that strip is on screen.</summary>
@@ -470,8 +481,12 @@ public partial class CardDetailViewModel : BaseViewModel
         // Purchase Links
         PurchaseLinks = GetPurchaseLinks();
 
-        // Legalities
-        RefreshLegalities();
+        // Keep an already-opened legality list in sync when the face or card changes.
+        if (Legalities.Count > 0)
+        {
+            Legalities = GetLegalityList();
+            _legalitiesUuid = Card.Uuid;
+        }
 
         KeywordHelpRows = BuildKeywordHelpRows(Faces);
 
@@ -945,22 +960,12 @@ public partial class CardDetailViewModel : BaseViewModel
         return links;
     }
 
-    public void RefreshLegalities()
+    public List<LegalityItem> GetLegalityList()
     {
-        var formats = LegalityDisplayPreferences.GetSelectedFormats();
-        Legalities = GetLegalityList(formats);
-        LegalityFormatsButtonText = LegalityFormatSelection.ButtonLabel(formats);
-    }
-
-    public List<LegalityItem> GetLegalityList() =>
-        GetLegalityList(LegalityDisplayPreferences.GetSelectedFormats());
-
-    public List<LegalityItem> GetLegalityList(IReadOnlyList<DeckFormat> formats)
-    {
-        var list = new List<LegalityItem>(formats.Count);
+        var list = new List<LegalityItem>();
         if (Card == null) return list;
 
-        foreach (var fmt in formats)
+        foreach (DeckFormat fmt in Enum.GetValues<DeckFormat>())
         {
             var status = Card.Legalities[fmt];
             list.Add(new LegalityItem(fmt.ToDisplayName(), status));

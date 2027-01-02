@@ -126,7 +126,6 @@ public static class MauiProgram
         builder.Services.AddTransient<PasteDecklistPage>();
         builder.Services.AddTransient<AddToDeckPage>();
         builder.Services.AddTransient<CollectionAddPage>();
-        builder.Services.AddTransient<LegalityFormatsPage>();
         builder.Services.AddTransient<MtgJsonDecksPage>();
         return builder.Build();
     }

@@ -80,20 +80,6 @@
             </Border>
 
             <Border Style="{StaticResource CardStyle}">
-                <VerticalStackLayout Spacing="10" Padding="4,2">
-                    <Label Text="Card details"
-                           FontSize="18"
-                           FontAttributes="Bold" />
-                    <Label Text="Choose which formats appear in the legality list. Popular is Standard, Pioneer, Modern, Commander, and Brawl."
-                           FontSize="13"
-                           TextColor="{StaticResource TextSecondary}" />
-                    <Button Text="Choose legality formats"
-                            Clicked="OnChooseLegalityFormatsClicked"
-                            StyleClass="OutlinedButton" />
-                </VerticalStackLayout>
-            </Border>
-
-            <Border Style="{StaticResource CardStyle}">
                 <uranium:ExpanderView IsExpanded="False">
                     <uranium:ExpanderView.Header>
                         <Label Text="Storage" FontSize="18" FontAttributes="Bold" />

@@ -366,26 +366,44 @@
                                    IsVisible="{Binding IsArtistVisible}" />
                         </VerticalStackLayout>
 
-                        <!-- Legality -->
-                        <VerticalStackLayout Spacing="10">
-                            <Grid ColumnDefinitions="*,Auto">
-                                <Label Style="{StaticResource SectionTitle}"
-                                       Text="Legality" />
-                                <Button Grid.Column="1"
-                                        Text="{Binding LegalityFormatsButtonText}"
-                                        Clicked="OnChooseLegalityFormatsClicked"
-                                        Style="{StaticResource TextButton}"
-                                        FontAttributes="Bold"
-                                        HeightRequest="36" />
-                            </Grid>
-                            <Border Style="{StaticResource CardStyle}"
-                                    Padding="12,8">
-                                <!-- Fixed 21 format cells. BindableLayout rebuilt every cell on each
-                                     card open and spent ~400 ms on the UI thread before the page appeared. -->
-                                <Grid x:Name="LegalityGrid"
-                                      ColumnDefinitions="*,*" />
-                            </Border>
-                        </VerticalStackLayout>
+                        <!-- Legality: build the 21 format cells only after this section is opened. -->
+                        <Border Style="{StaticResource CardStyle}">
+                            <uranium:ExpanderView x:Name="LegalityExpander">
+                                <uranium:ExpanderView.Header>
+                                    <Label Style="{StaticResource SectionTitle}"
+                                           Text="Legality" />
+                                </uranium:ExpanderView.Header>
+                                <VerticalStackLayout x:Name="LegalityItems"
+                                                     Padding="0,8,0,0"
+                                                     Spacing="0">
+                                    <BindableLayout.ItemTemplate>
+                                        <DataTemplate x:DataType="viewmodels:LegalityItem">
+                                            <Grid RowDefinitions="Auto,Auto"
+                                                  ColumnDefinitions="Auto,*"
+                                                  ColumnSpacing="8"
+                                                  Padding="0,6,8,6">
+                                                <BoxView WidthRequest="8"
+                                                         HeightRequest="8"
+                                                         CornerRadius="4"
+                                                         VerticalOptions="Center"
+                                                         Color="{Binding Status, Converter={StaticResource LegalityToColor}}" />
+                                                <Label Grid.Column="1"
+                                                       Text="{Binding Format}"
+                                                       FontSize="14"
+                                                       LineBreakMode="WordWrap"
+                                                       VerticalOptions="Center"
+                                                       TextColor="{StaticResource TextPrimary}" />
+                                                <Label Grid.Row="1"
+                                                       Grid.Column="1"
+                                                       Text="{Binding StatusText}"
+                                                       FontSize="11"
+                                                       TextColor="{Binding Status, Converter={StaticResource LegalityToColor}}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </BindableLayout.ItemTemplate>
+                                </VerticalStackLayout>
+                            </uranium:ExpanderView>
+                        </Border>
 
                         <!-- Buy -->
                         <VerticalStackLayout Spacing="10"
@@ -395,9 +413,27 @@
                             <ScrollView Orientation="Horizontal"
                                         HorizontalScrollBarVisibility="Never"
                                         Margin="-16,0">
-                                <HorizontalStackLayout x:Name="PurchaseLinksHost"
-                                                       Spacing="8"
-                                                       Padding="16,0" />
+                            <HorizontalStackLayout Spacing="8"
+                                                   Padding="16,0"
+                                                   BindableLayout.ItemsSource="{Binding PurchaseLinks}">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="viewmodels:PurchaseLink">
+                                        <Border Stroke="{StaticResource FilterHairline}"
+                                                StrokeThickness="1"
+                                                StrokeShape="RoundRectangle 18"
+                                                BackgroundColor="{StaticResource CardBackground}"
+                                                Padding="16,10">
+                                            <Border.GestureRecognizers>
+                                                <TapGestureRecognizer Command="{Binding OpenLinkCommand, Source={RelativeSource AncestorType={x:Type viewmodels:CardDetailViewModel}}}"
+                                                                      CommandParameter="{Binding Url}" />
+                                            </Border.GestureRecognizers>
+                                            <Label Text="{Binding Label}"
+                                                   FontSize="14"
+                                                   TextColor="{StaticResource Primary}" />
+                                        </Border>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </HorizontalStackLayout>
                             </ScrollView>
                         </VerticalStackLayout>
 
