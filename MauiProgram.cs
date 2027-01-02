@@ -102,6 +102,7 @@ public static class MauiProgram
         builder.Services.AddTransient<SearchFiltersViewModel>();
         builder.Services.AddTransient<OtherPrintingsViewModel>();
         builder.Services.AddTransient<MtgJsonDecksViewModel>();
+        builder.Services.AddTransient<MtgJsonDeckPreviewViewModel>();
         builder.Services.AddSingleton<ISearchFilterTarget>(sp => sp.GetRequiredService<SearchViewModel>());
         builder.Services.AddSingleton<Services.ISearchFiltersOpener, Services.SearchFiltersOpenerService>();
         builder.Services.AddSingleton<Services.IOtherPrintingsOpener, Services.OtherPrintingsOpenerService>();
@@ -127,6 +128,7 @@ public static class MauiProgram
         builder.Services.AddTransient<AddToDeckPage>();
         builder.Services.AddTransient<CollectionAddPage>();
         builder.Services.AddTransient<MtgJsonDecksPage>();
+        builder.Services.AddTransient<MtgJsonDeckPreviewPage>();
         return builder.Build();
     }
 }

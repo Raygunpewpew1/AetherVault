@@ -21,6 +21,9 @@ public class MtgJsonDeckListEntry
 
     [JsonPropertyName("type")]
     public string Type { get; set; } = "";
+
+    [JsonPropertyName("source")]
+    public string? Source { get; set; }
 }
 
 /// <summary>

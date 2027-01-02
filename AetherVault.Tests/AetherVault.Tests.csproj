@@ -49,6 +49,12 @@
     <Compile Include="..\Core\HttpRetry.cs" Link="Core\HttpRetry.cs" />
     <Compile Include="..\Core\CardImageLoadGuard.cs" Link="Core\CardImageLoadGuard.cs" />
     <Compile Include="..\Core\DeckHubLayoutDefaults.cs" Link="Core\DeckHubLayoutDefaults.cs" />
+    <Compile Include="..\Core\DeckDefaultName.cs" Link="Core\DeckDefaultName.cs" />
+    <Compile Include="..\Core\DeckImportOpenTarget.cs" Link="Core\DeckImportOpenTarget.cs" />
+    <Compile Include="..\Core\MtgJsonDeckProductGrouping.cs" Link="Core\MtgJsonDeckProductGrouping.cs" />
+    <Compile Include="..\Core\MtgJsonDeckPreviewList.cs" Link="Core\MtgJsonDeckPreviewList.cs" />
+    <Compile Include="..\Models\MtgJsonDeckModels.cs" Link="Models\MtgJsonDeckModels.cs" />
+    <Compile Include="..\Models\MtgJsonDeckProductGroup.cs" Link="Models\MtgJsonDeckProductGroup.cs" />
     <Compile Include="..\Core\KeywordAbilityGlossary.cs" Link="Core\KeywordAbilityGlossary.cs" />
     <EmbeddedResource Include="..\Core\MtgjsonKeywordSummaries.json" Link="Core\MtgjsonKeywordSummaries.json" />
     <Compile Include="..\Core\CollectionFilterHelper.cs" Link="Core\CollectionFilterHelper.cs" />
