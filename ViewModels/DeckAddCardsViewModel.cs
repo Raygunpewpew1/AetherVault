@@ -35,6 +35,7 @@ public partial class DeckAddCardsViewModel(
     private CancellationTokenSource? _addCardSearchCts;
     private int _addCardSearchGeneration;
     private bool _pickerSyncFromHost;
+    private bool _suppressSearchDebounce;
 
     /// <summary>Set by <see cref="Pages.DeckAddCardsPage"/> while the modal is open.</summary>
     public Func<Task>? AddCardsModalDismissAction { get; set; }
@@ -110,6 +111,20 @@ public partial class DeckAddCardsViewModel(
     public bool IsAddModalTargetMain => AddCardsModalTargetSectionIndex == 1;
 
     public bool IsAddModalTargetSideboard => AddCardsModalTargetSectionIndex == 2;
+
+    public string AddCardsPageTitle =>
+        IsAddModalCommanderFlow ? UserMessages.DeckAddCommanderPageTitle : UserMessages.DeckAddPageTitle;
+
+    public string AddCardSearchFieldTitle =>
+        IsAddModalCommanderFlow ? UserMessages.DeckAddSearchCommandersTitle : UserMessages.DeckAddSearchCardsTitle;
+
+    public string AddCardResultsEmptyText =>
+        IsAddModalCommanderFlow ? UserMessages.DeckAddCommanderResultsEmpty : UserMessages.DeckAddResultsEmpty;
+
+    public string AddCardResultsCaption =>
+        IsAddModalCommanderFlow
+            ? UserMessages.DeckAddCommanderSuggestionsCaption
+            : UserMessages.DeckAddSuggestionsCaption;
 
     public string AddStagedCardsToDeckButtonText =>
         AddCardsModalTargetSectionIndex == 2
@@ -235,10 +250,15 @@ public partial class DeckAddCardsViewModel(
         OnPropertyChanged(nameof(IsAddModalTargetMain));
         OnPropertyChanged(nameof(IsAddModalTargetSideboard));
         OnPropertyChanged(nameof(AddStagedCardsToDeckButtonText));
+        OnPropertyChanged(nameof(AddCardsPageTitle));
+        OnPropertyChanged(nameof(AddCardSearchFieldTitle));
+        OnPropertyChanged(nameof(AddCardResultsEmptyText));
+        OnPropertyChanged(nameof(AddCardResultsCaption));
     }
 
     partial void OnAddCardSearchTextChanged(string value)
     {
+        if (_suppressSearchDebounce) return;
         AddCardResultsAreSuggestions = false;
         _addCardSearchCts?.Cancel();
         _addCardSearchCts = new CancellationTokenSource();
@@ -253,7 +273,8 @@ public partial class DeckAddCardsViewModel(
     partial void OnAddCardSearchOnlyCollectionChanged(bool value)
     {
         AddCardResultsAreSuggestions = false;
-        if (!string.IsNullOrWhiteSpace(AddCardSearchText) || _addCardSynergyPreset != null || _addCardQuickBrowseOptions != null)
+        if (!string.IsNullOrWhiteSpace(AddCardSearchText) || _addCardSynergyPreset != null || _addCardQuickBrowseOptions != null
+            || IsAddModalCommanderFlow)
             _ = ExecuteAddCardSearchAsync();
         else
             MainThread.BeginInvokeOnMainThread(() =>
@@ -301,7 +322,8 @@ public partial class DeckAddCardsViewModel(
             bool useSynergy = _addCardSynergyPreset != null;
             bool useQuickBrowse = _addCardQuickBrowseOptions != null;
             bool useStructured = useSynergy || useQuickBrowse;
-            if (!useStructured && string.IsNullOrEmpty(query))
+            bool commanderFlow = IsAddModalCommanderFlow;
+            if (!useStructured && string.IsNullOrEmpty(query) && !commanderFlow)
             {
                 if (AddCardResultsAreSuggestions)
                     return;
@@ -326,13 +348,16 @@ public partial class DeckAddCardsViewModel(
                     ? EnumExtensions.ParseDeckFormat(_host.Deck.Format)
                     : DeckFormat.Standard;
                 string? namePart = string.IsNullOrEmpty(query) ? null : query;
-                var structuredOptions = useSynergy ? _addCardSynergyPreset! : _addCardQuickBrowseOptions!;
+                var structuredOptions = (useSynergy ? _addCardSynergyPreset! : _addCardQuickBrowseOptions!).Clone();
+                if (commanderFlow)
+                    structuredOptions.CommanderOnly = true;
                 int structuredLimit = useQuickBrowse
                     ? DeckBrowseListCatalog.QuickBrowseSqlRowLimit(_quickBrowseCatalogKey, namePart)
                     : 50;
 
                 var quickListDidHitCache = false;
                 if (useQuickBrowse
+                    && !commanderFlow
                     && !string.IsNullOrEmpty(_quickBrowseCatalogKey)
                     && _quickBrowseListCache.TryGet(
                         _quickBrowseCatalogKey,
@@ -360,6 +385,7 @@ public partial class DeckAddCardsViewModel(
                     cards = DeckBrowseListNameCollapse.ApplyIfNeeded(_quickBrowseCatalogKey, namePart, cards);
 
                 if (useQuickBrowse
+                    && !commanderFlow
                     && !string.IsNullOrEmpty(_quickBrowseCatalogKey)
                     && !quickListDidHitCache)
                     _quickBrowseListCache.Set(
@@ -368,6 +394,19 @@ public partial class DeckAddCardsViewModel(
                         AddCardSearchOnlyCollection,
                         namePart,
                         cards);
+            }
+            else if (commanderFlow)
+            {
+                var fmt = _host.Deck != null
+                    ? EnumExtensions.ParseDeckFormat(_host.Deck.Format)
+                    : DeckFormat.Commander;
+                cards = await _cardSearch.SearchCardsWithOptionsAsync(
+                    DeckAddCardsTargeting.CreateCommanderSearchOptions(),
+                    string.IsNullOrEmpty(query) ? null : query,
+                    AddCardSearchOnlyCollection,
+                    50,
+                    restrictToDeckLegalFormat: true,
+                    fmt).ConfigureAwait(false);
             }
             else
             {
@@ -395,6 +434,7 @@ public partial class DeckAddCardsViewModel(
             MainThread.BeginInvokeOnMainThread(() =>
             {
                 if (myGen != _addCardSearchGeneration) return;
+                AddCardResultsAreSuggestions = commanderFlow && string.IsNullOrEmpty(query) && !useStructured;
                 AddCardSearchResultRows = new ObservableCollection<DeckAddSearchResultRow>(builtRows);
                 OnPropertyChanged(nameof(IsAddCardResultsEmpty));
                 RefreshAddCardGrid();
@@ -524,14 +564,23 @@ public partial class DeckAddCardsViewModel(
         OnPropertyChanged(nameof(IsAddCardResultsEmpty));
     }
 
-    /// <summary>On open: load deck suggestions right away when they apply, otherwise run the (possibly empty) search.</summary>
+    /// <summary>On open: load commander or deck suggestions when they apply, otherwise run the (possibly empty) search.</summary>
     public void NotifyAddCardsSheetAppeared()
     {
-        if (ShouldAutoLoadSuggestions())
+        if (ShouldAutoLoadCommanderSuggestions())
+            _ = ExecuteAddCardSearchAsync();
+        else if (ShouldAutoLoadSuggestions())
             _ = ExecuteLoadDeckSuggestionsAsync();
         else
             _ = ExecuteAddCardSearchAsync();
     }
+
+    private bool ShouldAutoLoadCommanderSuggestions() =>
+        IsAddModalCommanderFlow
+        && string.IsNullOrWhiteSpace(AddCardSearchText)
+        && _addCardSynergyPreset == null
+        && _addCardQuickBrowseOptions == null
+        && AddCardSearchResultRows.Count == 0;
 
     private bool ShouldAutoLoadSuggestions() =>
         AddCardsModalTargetSectionIndex != 0
@@ -684,9 +733,7 @@ public partial class DeckAddCardsViewModel(
                 _host.StatusIsError = false;
                 _host.StatusMessage = !string.IsNullOrWhiteSpace(result.Message) ? result.Message : $"{card.Name} set as commander.";
                 await _host.ReloadAsync(preserveState: true);
-                var dismiss = AddCardsModalDismissAction;
-                if (dismiss != null)
-                    await dismiss();
+                await ContinueOnMainAfterCommanderSetAsync();
             }
 
             return;
@@ -733,9 +780,9 @@ public partial class DeckAddCardsViewModel(
                     ? $"{first.Name} set as commander. (Additional staged cards were not added.)"
                     : $"{first.Name} set as commander.";
                 StagedAddItems.Clear();
-                AddCardSearchResultRows = [];
                 NotifyStagedAddPresentationChanged();
                 await _host.ReloadAsync(preserveState: true);
+                await ContinueOnMainAfterCommanderSetAsync();
             }
 
             return;
@@ -764,10 +811,33 @@ public partial class DeckAddCardsViewModel(
             $"Added {total} card(s) to {section}.");
         _host.StatusIsError = false;
         _host.StatusMessage = $"Added {total} card(s) to {section}.";
+        foreach (var row in AddCardSearchResultRows)
+            row.IsStaged = false;
         StagedAddItems.Clear();
-        AddCardSearchResultRows = [];
         NotifyStagedAddPresentationChanged();
+        RefreshAddCardGrid();
         await _host.ReloadAsync(preserveState: true);
+    }
+
+    /// <summary>After a commander is chosen, stay on add-cards targeting Main and load suggestions.</summary>
+    private async Task ContinueOnMainAfterCommanderSetAsync()
+    {
+        _addCardSearchCts?.Cancel();
+        AddCardsModalTargetSectionIndex = DeckAddCardsTargeting.MainSectionIndex;
+        _suppressSearchDebounce = true;
+        AddCardSearchText = "";
+        _suppressSearchDebounce = false;
+        AddCardResultsAreSuggestions = false;
+        _addCardSynergyPreset = null;
+        _addCardQuickBrowseOptions = null;
+        _quickBrowseListLabel = null;
+        _quickBrowseCatalogKey = null;
+        RaiseAddCardStructuredFilterChanged();
+        AddCardSearchResultRows = [];
+        OnPropertyChanged(nameof(IsAddCardResultsEmpty));
+        OnPropertyChanged(nameof(ShowDeckSuggestionUi));
+        RefreshAddCardGrid();
+        await ExecuteLoadDeckSuggestionsAsync();
     }
 
     private void ClearStagedAdds()

@@ -357,7 +357,7 @@
                     BackgroundColor="{StaticResource Primary}"
                     Shadow="{Shadow Brush=Black, Offset='0,4', Radius=12, Opacity=0.4}"
                     IsVisible="{Binding IsCardsTab}"
-                    SemanticProperties.Description="{x:Static constants:UserMessages.DeckDetailFabAddCards}"
+                    SemanticProperties.Description="{Binding DeckAddAffordanceText}"
                     SemanticProperties.Hint="Search and add cards to this deck">
                 <Border.GestureRecognizers>
                     <TapGestureRecognizer Tapped="OnAddCardsClicked" />
@@ -369,7 +369,7 @@
                                          Size="20"
                                          TintColor="{StaticResource OnPrimary}"
                                          VerticalOptions="Center" />
-                    <Label Text="Add cards"
+                    <Label Text="{Binding DeckAddAffordanceText}"
                            FontSize="15"
                            FontAttributes="Bold"
                            TextColor="{StaticResource OnPrimary}"
