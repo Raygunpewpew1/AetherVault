@@ -56,6 +56,7 @@
     <Compile Include="..\Models\MtgJsonDeckModels.cs" Link="Models\MtgJsonDeckModels.cs" />
     <Compile Include="..\Models\MtgJsonDeckProductGroup.cs" Link="Models\MtgJsonDeckProductGroup.cs" />
     <Compile Include="..\Core\DeckAddCardsTargeting.cs" Link="Core\DeckAddCardsTargeting.cs" />
+    <Compile Include="..\Core\DeckCopyAllocation.cs" Link="Core\DeckCopyAllocation.cs" />
     <Compile Include="..\Core\KeywordAbilityGlossary.cs" Link="Core\KeywordAbilityGlossary.cs" />
     <EmbeddedResource Include="..\Core\MtgjsonKeywordSummaries.json" Link="Core\MtgjsonKeywordSummaries.json" />
     <Compile Include="..\Core\CollectionFilterHelper.cs" Link="Core\CollectionFilterHelper.cs" />
@@ -67,6 +68,7 @@
     <Compile Include="..\Constants\UserMessages.cs" Link="Constants\UserMessages.cs" />
     <Compile Include="..\Models\DeckEntity.cs" Link="Models\DeckEntity.cs" />
     <Compile Include="..\Models\DeckCardEntity.cs" Link="Models\DeckCardEntity.cs" />
+    <Compile Include="..\Models\DeckCardClaim.cs" Link="Models\DeckCardClaim.cs" />
     <Compile Include="..\Models\DeckCardPersistenceMutation.cs" Link="Models\DeckCardPersistenceMutation.cs" />
     <Compile Include="..\Models\CollectionItem.cs" Link="Models\CollectionItem.cs" />
     <Compile Include="..\Services\DeckBuilder\DeckEditorMutation.cs" Link="Services\DeckBuilder\DeckEditorMutation.cs" />

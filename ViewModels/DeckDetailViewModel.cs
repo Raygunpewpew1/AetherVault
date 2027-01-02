@@ -15,6 +15,7 @@ public partial class DeckDetailViewModel(
     DeckBuilderService deckService,
     ICardRepository cardRepository,
     ICollectionRepository collectionRepository,
+    IDeckRepository deckRepository,
     IPriceService priceService,
     IToastService toast,
     IDialogService dialogService) : BaseViewModel
@@ -22,6 +23,7 @@ public partial class DeckDetailViewModel(
     private readonly DeckBuilderService _deckService = deckService;
     private readonly ICardRepository _cardRepository = cardRepository;
     private readonly ICollectionRepository _collectionRepository = collectionRepository;
+    private readonly IDeckRepository _deckRepository = deckRepository;
     private readonly IPriceService _priceService = priceService;
     private readonly IToastService _toast = toast;
     private readonly IDialogService _dialogService = dialogService;
@@ -499,10 +501,37 @@ public partial class DeckDetailViewModel(
         return (stats, profile);
     }
 
-    private static void ApplyOwnedQuantities(List<DeckCardDisplayItem> items, Dictionary<string, int> qtyOwned)
+    private static void ApplyCopyAllocations(
+        List<DeckCardDisplayItem> items,
+        int deckId,
+        Dictionary<string, int> qtyOwned,
+        Dictionary<string, List<DeckCardClaim>> allocations,
+        Dictionary<string, int> claimedHereByUuid)
     {
         foreach (var item in items)
-            item.OwnedQuantity = qtyOwned.GetValueOrDefault(item.Entity.CardId, 0);
+        {
+            string cardId = item.Entity.CardId;
+            allocations.TryGetValue(cardId, out var claims);
+            var allocation = DeckCopyAllocationMath.FromClaims(
+                qtyOwned.GetValueOrDefault(cardId, 0),
+                deckId,
+                claims,
+                claimedHereByUuid.GetValueOrDefault(cardId, 0));
+            item.ApplyCopyAllocation(allocation);
+        }
+    }
+
+    private static Dictionary<string, int> SumQuantitiesByCardId(IEnumerable<DeckCardEntity> entities)
+    {
+        var map = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var entity in entities)
+        {
+            if (string.IsNullOrEmpty(entity.CardId))
+                continue;
+            map[entity.CardId] = map.GetValueOrDefault(entity.CardId) + entity.Quantity;
+        }
+
+        return map;
     }
 
     public async Task ReloadAsync(bool preserveState = false) => await LoadAsync(_deckId, preserveState);
@@ -583,24 +612,29 @@ public partial class DeckDetailViewModel(
 
             Dictionary<string, Card> cardMap;
             Dictionary<string, int> qtyOwned;
+            Dictionary<string, List<DeckCardClaim>> allocations;
             if (uuids.Length == 0)
             {
                 cardMap = [];
                 qtyOwned = [];
+                allocations = [];
             }
             else
             {
                 var cardsTask = _cardRepository.GetCardsAsync(uuids);
                 var qtyTask = _collectionRepository.GetQuantitiesAsync(uuids);
-                await Task.WhenAll(cardsTask, qtyTask);
+                var allocTask = _deckRepository.GetCardAllocationsAsync(uuids);
+                await Task.WhenAll(cardsTask, qtyTask, allocTask);
                 cardMap = await cardsTask;
                 qtyOwned = await qtyTask;
+                allocations = await allocTask;
             }
 
+            var claimedHereByUuid = SumQuantitiesByCardId(cardEntities);
             var (commander, main, sideboard) = MapEntitiesToSectionLists(cardEntities, cardMap);
-            ApplyOwnedQuantities(commander, qtyOwned);
-            ApplyOwnedQuantities(main, qtyOwned);
-            ApplyOwnedQuantities(sideboard, qtyOwned);
+            ApplyCopyAllocations(commander, deckId, qtyOwned, allocations, claimedHereByUuid);
+            ApplyCopyAllocations(main, deckId, qtyOwned, allocations, claimedHereByUuid);
+            ApplyCopyAllocations(sideboard, deckId, qtyOwned, allocations, claimedHereByUuid);
 
             var mainDeckGroups = BuildGroups(main);
             int mainDeckCount = main.Sum(i => i.Entity.Quantity);
@@ -1286,7 +1320,45 @@ public partial class DeckDetailViewModel(
                 FindSideboardGroupContaining(item)?.RecalculateTotal();
         }
 
+        RefreshCopyAllocationForCard(item.Entity.CardId);
         FinalizePresentationMutation();
+    }
+
+    /// <summary>
+    /// After a local ± / remove, recompute this deck's claimed total for the printing and refresh every matching row.
+    /// Other decks' claims stay at the values loaded with the editor.
+    /// </summary>
+    private void RefreshCopyAllocationForCard(string cardId)
+    {
+        if (string.IsNullOrEmpty(cardId))
+            return;
+
+        int claimedHere = 0;
+        int owned = 0;
+        int claimedElsewhere = 0;
+        bool sawRow = false;
+        foreach (var row in EnumerateAllDeckRowsForPricing())
+        {
+            if (!string.Equals(row.Entity.CardId, cardId, StringComparison.Ordinal))
+                continue;
+            claimedHere += row.Entity.Quantity;
+            if (!sawRow)
+            {
+                owned = row.OwnedQuantity;
+                claimedElsewhere = row.ClaimedElsewhere;
+                sawRow = true;
+            }
+        }
+
+        if (!sawRow)
+            return;
+
+        var allocation = DeckCopyAllocationMath.FromCounts(owned, claimedHere, claimedElsewhere);
+        foreach (var row in EnumerateAllDeckRowsForPricing())
+        {
+            if (string.Equals(row.Entity.CardId, cardId, StringComparison.Ordinal))
+                row.ApplyCopyAllocation(allocation);
+        }
     }
 
     private void RemoveDisplayItemFromPresentation(DeckCardDisplayItem item, string section)

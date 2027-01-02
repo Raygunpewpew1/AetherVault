@@ -337,6 +337,47 @@
                             </ScrollView>
                         </VerticalStackLayout>
 
+                        <!-- In decks -->
+                        <VerticalStackLayout Spacing="10"
+                                             IsVisible="{Binding HasDeckClaims}">
+                            <Label Style="{StaticResource SectionTitle}"
+                                   Text="In decks" />
+                            <Border Style="{StaticResource CardStyle}"
+                                    Padding="4">
+                                <VerticalStackLayout Spacing="0"
+                                                     BindableLayout.ItemsSource="{Binding DeckClaims}">
+                                    <BindableLayout.ItemTemplate>
+                                        <DataTemplate x:DataType="viewmodels:CardDetailDeckClaimRow">
+                                            <Grid ColumnDefinitions="*,Auto,Auto"
+                                                  ColumnSpacing="8"
+                                                  Padding="12,10">
+                                                <Grid.GestureRecognizers>
+                                                    <TapGestureRecognizer Command="{Binding Source={RelativeSource AncestorType={x:Type viewmodels:CardDetailViewModel}}, Path=OpenClaimingDeckCommand}"
+                                                                          CommandParameter="{Binding .}" />
+                                                </Grid.GestureRecognizers>
+                                                <Label Text="{Binding DeckName}"
+                                                       FontSize="14"
+                                                       FontAttributes="Bold"
+                                                       TextColor="{StaticResource TextPrimary}"
+                                                       LineBreakMode="TailTruncation"
+                                                       VerticalOptions="Center" />
+                                                <Label Grid.Column="1"
+                                                       Text="{Binding CopiesLabel}"
+                                                       FontSize="13"
+                                                       TextColor="{StaticResource TextSecondary}"
+                                                       VerticalOptions="Center" />
+                                                <Label Grid.Column="2"
+                                                       Text="›"
+                                                       FontSize="20"
+                                                       TextColor="{StaticResource TextSecondary}"
+                                                       VerticalOptions="Center" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </BindableLayout.ItemTemplate>
+                                </VerticalStackLayout>
+                            </Border>
+                        </VerticalStackLayout>
+
                         <!-- Rules text, flavor, artist -->
                         <VerticalStackLayout Spacing="12">
                             <Border Style="{StaticResource CardStyle}"

@@ -151,7 +151,7 @@
                                                               InputTransparent="True" />
                                 </Border>
 
-                                <!-- Name / mana + type / owned + price -->
+                                <!-- Name / mana + type / owned-elsewhere-free + price -->
                                 <VerticalStackLayout Grid.Column="1"
                                                      Spacing="3"
                                                      VerticalOptions="Center">
@@ -189,7 +189,7 @@
                                         </Label.FormattedText>
                                         <Label.Triggers>
                                             <DataTrigger TargetType="Label"
-                                                         Binding="{Binding IsOverCollection}"
+                                                         Binding="{Binding IsOverAllocated}"
                                                          Value="True">
                                                 <Setter Property="TextColor" Value="{StaticResource RestrictedYellow}" />
                                             </DataTrigger>

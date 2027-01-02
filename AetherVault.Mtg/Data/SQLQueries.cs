@@ -634,6 +634,40 @@ public static class SqlQueries
     public const string DeckGetCardCount =
         "SELECT COALESCE(SUM(Quantity), 0) FROM DeckCards WHERE DeckId = @DeckId";
 
+    /// <summary>
+    /// Decks that contain one printing UUID. Quantities are summed across sections.
+    /// </summary>
+    public const string DeckGetClaimsByCard =
+        """
+        SELECT d.Id AS DeckId, d.Name AS DeckName, dc.CardId AS CardId,
+               CAST(SUM(dc.Quantity) AS INTEGER) AS Quantity
+        FROM DeckCards dc
+        INNER JOIN Decks d ON d.Id = dc.DeckId
+        WHERE dc.CardId = @CardId
+        GROUP BY d.Id, d.Name, dc.CardId
+        ORDER BY d.Name COLLATE NOCASE, d.Id
+        """;
+
+    /// <summary>
+    /// Prefix for bulk claim lookup. Caller appends parameterized <c>IN</c> placeholders, then
+    /// <see cref="DeckGetClaimsByCardsSuffix"/>.
+    /// </summary>
+    public const string DeckGetClaimsByCardsPrefix =
+        """
+        SELECT d.Id AS DeckId, d.Name AS DeckName, dc.CardId AS CardId,
+               CAST(SUM(dc.Quantity) AS INTEGER) AS Quantity
+        FROM DeckCards dc
+        INNER JOIN Decks d ON d.Id = dc.DeckId
+        WHERE dc.CardId IN (
+        """;
+
+    public const string DeckGetClaimsByCardsSuffix =
+        """
+        )
+        GROUP BY d.Id, d.Name, dc.CardId
+        ORDER BY dc.CardId, d.Name COLLATE NOCASE, d.Id
+        """;
+
     // ============================================================================
     // FTS5 (av_cards_fts) — built by CI; optional at runtime
     // ============================================================================
