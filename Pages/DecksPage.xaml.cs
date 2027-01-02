@@ -129,10 +129,10 @@ public partial class DecksPage : ContentPage
             await _viewModel.DeleteDeckAsync(deck);
     }
 
-    private void OnDeckToolsClicked(object? sender, EventArgs e) =>
-        SafeAsync.Run(OnDeckToolsClickedAsync, "Decks.OnDeckToolsClicked");
+    private void OnImportClicked(object? sender, EventArgs e) =>
+        SafeAsync.Run(OnImportClickedAsync, "Decks.OnImportClicked");
 
-    private async Task OnDeckToolsClickedAsync()
+    private async Task OnImportClickedAsync()
     {
         if (_viewModel.IsBusy)
             return;
@@ -145,7 +145,6 @@ public partial class DecksPage : ContentPage
             UserMessages.DeckToolsImportFile,
             UserMessages.DeckToolsImportLink,
             UserMessages.DeckToolsPasteList,
-            UserMessages.DeckToolsBrowseMtgJson,
             UserMessages.DeckToolsExportAll);
 
         if (pick == UserMessages.DeckToolsImportFile)
@@ -154,10 +153,19 @@ public partial class DecksPage : ContentPage
             await OnImportFromUrlAsync();
         else if (pick == UserMessages.DeckToolsPasteList)
             await OnPasteDecklistAsync();
-        else if (pick == UserMessages.DeckToolsBrowseMtgJson)
-            await Shell.Current.GoToAsync("mtgjsondecks");
         else if (pick == UserMessages.DeckToolsExportAll)
             await _viewModel.ExportDecks();
+    }
+
+    private void OnExploreClicked(object? sender, EventArgs e) =>
+        SafeAsync.Run(OnExploreClickedAsync, "Decks.OnExploreClicked");
+
+    private async Task OnExploreClickedAsync()
+    {
+        if (_viewModel.IsBusy)
+            return;
+
+        await Shell.Current.GoToAsync("mtgjsondecks");
     }
 
     private async Task OnImportFromUrlAsync()

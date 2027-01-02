@@ -14,7 +14,7 @@
                    FontSize="24"
                    FontAttributes="Bold"
                    TextColor="{StaticResource TextPrimary}" />
-            <Label Text="Give your deck a name and choose a format."
+            <Label Text="Name is optional. Pick a format and create."
                    FontSize="14"
                    TextColor="{StaticResource TextSecondary}" />
         </VerticalStackLayout>
@@ -26,37 +26,34 @@
                 <Border Style="{StaticResource CardStyle}" Padding="16">
                     <VerticalStackLayout Spacing="16">
                         <material:TextField x:Name="NameEntry"
-                                           Title="Deck name (e.g. My Commander Deck)"
+                                           Title="Deck name"
                                            MaxLength="64"
                                            TextColor="{StaticResource TextPrimary}"
                                            TitleColor="{StaticResource TextSecondary}"
                                            AccentColor="{StaticResource Accent}" />
 
-                        <material:SelectField x:Name="FormatPicker"
-                                              Title="Format"
-                                              TextColor="{StaticResource TextPrimary}"
-                                              TitleColor="{StaticResource TextSecondary}"
-                                              AccentColor="{StaticResource Accent}" />
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="Format"
+                                   FontSize="12"
+                                   TextColor="{StaticResource TextSecondary}" />
+                            <FlexLayout x:Name="PrimaryFormatChips"
+                                        Wrap="Wrap"
+                                        JustifyContent="Start"
+                                        AlignItems="Start" />
+                            <Label Text="More"
+                                   FontSize="12"
+                                   TextColor="{StaticResource TextSecondary}"
+                                   Margin="0,4,0,0" />
+                            <FlexLayout x:Name="MoreFormatChips"
+                                        Wrap="Wrap"
+                                        JustifyContent="Start"
+                                        AlignItems="Start" />
+                        </VerticalStackLayout>
 
                         <Label x:Name="FormatDescriptionLabel"
                                FontSize="12"
                                TextColor="{StaticResource TextSecondary}"
                                LineBreakMode="WordWrap" />
-
-                        <VerticalStackLayout Spacing="6">
-                            <Label Text="Description (optional)"
-                                   FontSize="12"
-                                   TextColor="{StaticResource TextSecondary}" />
-                            <Editor x:Name="DescriptionEntry"
-                                    Placeholder="Describe your deck or strategy..."
-                                    MaxLength="256"
-                                    BackgroundColor="{StaticResource Surface}"
-                                    TextColor="{StaticResource TextPrimary}"
-                                    PlaceholderColor="{StaticResource TextSecondary}"
-                                    MinimumHeightRequest="80"
-                                    FontSize="14"
-                                    Margin="0,4,0,0" />
-                        </VerticalStackLayout>
                     </VerticalStackLayout>
                 </Border>
 
