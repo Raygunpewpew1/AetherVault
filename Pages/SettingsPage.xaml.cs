@@ -9,15 +9,17 @@ public partial class SettingsPage : ContentPage
     private readonly StatsViewModel _statsViewModel;
     private readonly ICatalogLifecycleService _catalog;
     private readonly IPriceService _prices;
+    private readonly IServiceProvider _services;
     private bool _initializingPricePicker;
     private bool _initializingPricePrefSwitches;
 
-    public SettingsPage(StatsViewModel statsViewModel, ICatalogLifecycleService catalog, IPriceService prices)
+    public SettingsPage(StatsViewModel statsViewModel, ICatalogLifecycleService catalog, IPriceService prices, IServiceProvider services)
     {
         InitializeComponent();
         _statsViewModel = statsViewModel;
         _catalog = catalog;
         _prices = prices;
+        _services = services;
 
         _catalog.OnProgress += (msg, pct) =>
         {
@@ -304,6 +306,20 @@ public partial class SettingsPage : ContentPage
 
     private void OnExportLogClicked(object? sender, EventArgs e) =>
         SafeAsync.Run(OnExportLogClickedAsync, "Settings.OnExportLogClicked");
+
+    private void OnChooseLegalityFormatsClicked(object? sender, EventArgs e) =>
+        SafeAsync.Run(OnChooseLegalityFormatsClickedAsync, "Settings.ChooseFormats");
+
+    private async Task OnChooseLegalityFormatsClickedAsync()
+    {
+        var page = _services.GetRequiredService<LegalityFormatsPage>();
+        await Navigation.PushModalAsync(page);
+        var selected = await page.WaitForResultAsync();
+        if (selected is null)
+            return;
+
+        LegalityDisplayPreferences.SetSelectedFormats(selected);
+    }
 
     private async Task OnExportLogClickedAsync()
     {
