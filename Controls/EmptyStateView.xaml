@@ -28,5 +28,19 @@
                TextColor="{StaticResource TextSecondary}"
                HorizontalOptions="Center"
                HorizontalTextAlignment="Center" />
+        <Button x:Name="ActionButton"
+                Text="{Binding ActionText}"
+                Clicked="OnActionButtonClicked"
+                IsVisible="False"
+                BackgroundColor="{StaticResource Accent}"
+                TextColor="{StaticResource OnPrimary}"
+                FontAttributes="Bold"
+                FontSize="16"
+                CornerRadius="12"
+                HeightRequest="48"
+                Padding="20,0"
+                Margin="0,8,0,0"
+                HorizontalOptions="Center"
+                BorderWidth="0" />
     </VerticalStackLayout>
 </ContentView>

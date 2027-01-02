@@ -34,10 +34,12 @@ public class DeckImportExportTests
         var result = await importer.ImportCsvAsync(stream);
 
         Assert.Equal(1, result.ImportedDecks);
+        Assert.Single(result.ImportedDeckIds);
 
         var decks = await deckRepo.GetAllDecksAsync();
         Assert.Contains(decks, d => d.Name == "MyDeck");
         Assert.Contains(decks, d => d.Name == "MyDeck (import 2)");
+        Assert.Equal(decks.Single(d => d.Name == "MyDeck (import 2)").Id, result.ImportedDeckIds[0]);
     }
 
     [Fact]

@@ -108,15 +108,21 @@ internal sealed class CardGridRenderer : IDisposable
     /// <summary>Rebuilds size-dependent fonts and schedules a repaint.</summary>
     public void UpdateSizing(bool isLargeScreen)
     {
-        _textFont?.Dispose();
-        _priceFont?.Dispose();
-        _badgeFont?.Dispose();
-        _secondaryTextFont?.Dispose();
+        // Swap first so a paint already in progress cannot see a disposed font.
+        var oldText = _textFont;
+        var oldPrice = _priceFont;
+        var oldBadge = _badgeFont;
+        var oldSecondary = _secondaryTextFont;
 
         _textFont = new SKFont(SKTypeface.FromFamilyName("sans-serif", SKFontStyle.Normal), isLargeScreen ? 15f : 12f);
         _priceFont = new SKFont(SKTypeface.FromFamilyName("sans-serif", SKFontStyle.Normal), isLargeScreen ? 11f : 8.5f);
         _badgeFont = new SKFont(SKTypeface.FromFamilyName("sans-serif", SKFontStyle.Bold), isLargeScreen ? 13f : 11f);
         _secondaryTextFont = new SKFont(SKTypeface.FromFamilyName("sans-serif", SKFontStyle.Normal), isLargeScreen ? 13f : 11f);
+
+        oldText?.Dispose();
+        oldPrice?.Dispose();
+        oldBadge?.Dispose();
+        oldSecondary?.Dispose();
 
         _invalidateSurface();
     }
@@ -197,7 +203,8 @@ internal sealed class CardGridRenderer : IDisposable
             if (_shimmerPhase > 1f) _shimmerPhase -= 1f;
 
             canvas.Clear(ThemeBackground);
-            if (_bgPaint == null) EnsureResources();
+            if (_bgPaint == null || _textFont == null || _priceFont == null || _badgeFont == null || _secondaryTextFont == null)
+                EnsureResources();
 
             float scale = info.Width / (viewWidth > 0 ? viewWidth : 360f);
             canvas.Scale(scale);
@@ -331,16 +338,16 @@ internal sealed class CardGridRenderer : IDisposable
 
     private void DrawQuantityBadge(SKCanvas canvas, int quantity, float rightEdge, float top, float height)
     {
-        if (quantity <= 0) return;
+        if (quantity <= 0 || _badgeFont == null || _badgeBgPaint == null || _badgeTextPaint == null) return;
         string qtyStr = quantity.ToString();
-        float tw = _badgeFont!.MeasureText(qtyStr);
+        float tw = _badgeFont.MeasureText(qtyStr);
         float minWidth = height >= 19f ? 20f : 18f;
         float padding = height >= 19f ? 10f : 8f;
         float bw = Math.Max(minWidth, tw + padding);
         float x = rightEdge - bw;
         float radius = height / 2f;
         canvas.DrawRoundRect(x, top, bw, height, radius, radius, _badgeBgPaint!);
-        canvas.DrawText(qtyStr, x + (bw - tw) / 2f, top + height - 5f, SKTextAlign.Left, _badgeFont, _badgeTextPaint!);
+        canvas.DrawText(qtyStr, x + (bw - tw) / 2f, top + height - 5f, SKTextAlign.Left, _badgeFont, _badgeTextPaint);
     }
 
     private void RenderCard(SKCanvas canvas, DrawCardCommand cmd)

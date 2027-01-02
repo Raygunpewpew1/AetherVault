@@ -93,14 +93,37 @@ public partial class DeckDetailViewModel(
     /// <summary>"No matches" hint when the in-deck filter hides everything.</summary>
     public bool ShowNoFilterMatchesHint => CombinedDeckGroups.Count == 0 && HasActiveDeckListFilter;
 
+    /// <summary>Find in deck is useful only after the list has cards.</summary>
+    public bool ShowFindInDeck =>
+        DeckAddCardsTargeting.ShouldShowFindInDeck(CombinedDeckGroups.Count, HasActiveDeckListFilter);
+
     /// <summary>First commander card for the header thumbnail (partner: primary only).</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasNoCommander))]
+    [NotifyPropertyChangedFor(nameof(NeedsCommanderFirst))]
+    [NotifyPropertyChangedFor(nameof(DeckAddAffordanceText))]
+    [NotifyPropertyChangedFor(nameof(EmptyDeckCtaHint))]
     public partial DeckCardDisplayItem? FirstCommander { get; set; }
 
     /// <summary>True for formats with a commander zone (shows the commander slot in the header).</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NeedsCommanderFirst))]
+    [NotifyPropertyChangedFor(nameof(DeckAddAffordanceText))]
+    [NotifyPropertyChangedFor(nameof(EmptyDeckCtaHint))]
     public partial bool IsCommanderZoneFormat { get; set; }
+
+    /// <summary>Commander-zone deck still waiting on a commander pick.</summary>
+    public bool NeedsCommanderFirst => IsCommanderZoneFormat && HasNoCommander;
+
+    /// <summary>FAB / empty CTA label: Choose a commander until one is set.</summary>
+    public string DeckAddAffordanceText =>
+        NeedsCommanderFirst ? UserMessages.DeckChooseCommander : UserMessages.DeckDetailFabAddCards;
+
+    /// <summary>Empty-state subtitle under the build CTA.</summary>
+    public string EmptyDeckCtaHint =>
+        NeedsCommanderFirst
+            ? UserMessages.DeckEmptyChooseCommanderHint
+            : UserMessages.DeckEmptyAddCardsHint;
 
     /// <summary>Filter for cards already in this deck (Main / Sideboard / Commander lists).</summary>
     [ObservableProperty]
@@ -156,8 +179,12 @@ public partial class DeckDetailViewModel(
         return v;
     }
 
+    /// <summary>Default add-cards target for FAB / empty CTA (commander slot while none is set).</summary>
+    public int ResolveDefaultAddCardsSection() =>
+        DeckAddCardsTargeting.ResolveOpenTargetSection(IsCommanderZoneFormat, HasNoCommander);
+
     [RelayCommand]
-    private void RequestAddCardsModal() => RequestAddCardsForSection(1);
+    private void RequestAddCardsModal() => RequestAddCardsForSection(ResolveDefaultAddCardsSection());
 
     [RelayCommand]
     private void RequestAddCommander() => RequestAddCardsForSection(0);
@@ -456,6 +483,7 @@ public partial class DeckDetailViewModel(
     {
         OnPropertyChanged(nameof(HasActiveDeckListFilter));
         OnPropertyChanged(nameof(ShowDeckRowPrices));
+        OnPropertyChanged(nameof(ShowFindInDeck));
         _deckListFilterCts?.Cancel();
         _deckListFilterCts = new CancellationTokenSource();
         var token = _deckListFilterCts.Token;
@@ -633,6 +661,9 @@ public partial class DeckDetailViewModel(
                 RefreshDeckDataTruthLabels();
                 UpdateSynergyCollections(cohesionProfile);
                 OnPropertyChanged(nameof(HasNoCommander));
+                OnPropertyChanged(nameof(NeedsCommanderFirst));
+                OnPropertyChanged(nameof(DeckAddAffordanceText));
+                OnPropertyChanged(nameof(EmptyDeckCtaHint));
                 RefreshDeckListFilter();
                 UpdateProgressAndNextSteps();
                 RecalculateDeckPriceTotals();
@@ -752,6 +783,7 @@ public partial class DeckDetailViewModel(
         CombinedDeckGroups = groups;
         OnPropertyChanged(nameof(ShowEmptyDeckCta));
         OnPropertyChanged(nameof(ShowNoFilterMatchesHint));
+        OnPropertyChanged(nameof(ShowFindInDeck));
     }
 
     private static void ApplyDeckPricesToSectionLists(

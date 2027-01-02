@@ -145,7 +145,8 @@ public class CardRepository : ICardRepository
 
     public async Task<Card[]> GetFullCardPackageAsync(string uuid)
     {
-        var mainCard = await GetCardWithRulingsAsync(uuid);
+        // Faces, tokens, and printings do not need rulings. Card detail loads those later.
+        var mainCard = await GetCardWithLegalitiesAsync(uuid);
         if (string.IsNullOrEmpty(mainCard.Uuid)) return [];
 
         var cards = new List<Card> { mainCard };

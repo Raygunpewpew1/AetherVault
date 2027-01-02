@@ -2,38 +2,96 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="AetherVault.Pages.PasteDecklistPage"
-             Title="Paste deck list"
+             Title="Import deck"
              BackgroundColor="{StaticResource Background}">
 
-    <Grid RowDefinitions="Auto,*,Auto,Auto"
+    <Grid RowDefinitions="Auto,Auto,*,Auto,Auto,Auto"
           Padding="16"
           RowSpacing="12">
 
         <Label Grid.Row="0"
-               Text="Paste an Arena-style or Moxfield text list. Lines like: 4 Lightning Bolt or 1 Opt (XLN) 65"
+               Text="Paste a list or a public Moxfield link, or pick a CSV/TXT file. Nothing is added until you import."
                TextColor="{StaticResource TextSecondary}"
                FontSize="13" />
 
-        <Border Grid.Row="1"
-                Stroke="{StaticResource Surface}"
-                StrokeThickness="1"
-                StrokeShape="RoundRectangle 12"
-                Padding="8">
-            <Editor x:Name="DeckEditor"
-                    AutoSize="TextChanges"
-                    MinimumHeightRequest="200"
-                    Placeholder="Deck list..."
+        <Grid Grid.Row="1"
+              ColumnDefinitions="*,*"
+              ColumnSpacing="8">
+            <Button x:Name="TextModeButton"
+                    Grid.Column="0"
+                    Text="Text"
+                    Clicked="OnTextModeClicked"
+                    BackgroundColor="{StaticResource Accent}"
+                    TextColor="{StaticResource OnPrimary}"
+                    FontAttributes="Bold"
+                    CornerRadius="12"
+                    HeightRequest="44" />
+            <Button x:Name="LinkModeButton"
+                    Grid.Column="1"
+                    Text="Link"
+                    Clicked="OnLinkModeClicked"
+                    BackgroundColor="{StaticResource CardBackground}"
                     TextColor="{StaticResource TextPrimary}"
-                    BackgroundColor="{StaticResource Surface}" />
-        </Border>
+                    CornerRadius="12"
+                    HeightRequest="44" />
+        </Grid>
+
+        <Grid Grid.Row="2">
+            <Border x:Name="TextPane"
+                    Stroke="{StaticResource Surface}"
+                    StrokeThickness="1"
+                    StrokeShape="RoundRectangle 12"
+                    Padding="8">
+                <Editor x:Name="DeckEditor"
+                        AutoSize="TextChanges"
+                        MinimumHeightRequest="200"
+                        Placeholder="4 Lightning Bolt&#10;1 Opt (XLN) 65"
+                        TextColor="{StaticResource TextPrimary}"
+                        BackgroundColor="{StaticResource Surface}" />
+            </Border>
+            <Border x:Name="LinkPane"
+                    IsVisible="False"
+                    Stroke="{StaticResource Surface}"
+                    StrokeThickness="1"
+                    StrokeShape="RoundRectangle 12"
+                    Padding="8"
+                    VerticalOptions="Start">
+                <Entry x:Name="LinkEntry"
+                       Placeholder="https://www.moxfield.com/decks/…"
+                       PlaceholderColor="{StaticResource TextSecondary}"
+                       TextColor="{StaticResource TextPrimary}"
+                       BackgroundColor="{StaticResource Surface}"
+                       Keyboard="Url"
+                       MaxLength="512" />
+            </Border>
+        </Grid>
+
+        <Grid Grid.Row="3"
+              ColumnDefinitions="*,*"
+              ColumnSpacing="12">
+            <Button Grid.Column="0"
+                    Text="Paste"
+                    Clicked="OnPasteClicked"
+                    BackgroundColor="{StaticResource CardBackground}"
+                    TextColor="{StaticResource TextPrimary}"
+                    CornerRadius="12"
+                    HeightRequest="44" />
+            <Button Grid.Column="1"
+                    Text="From file"
+                    Clicked="OnFromFileClicked"
+                    BackgroundColor="{StaticResource CardBackground}"
+                    TextColor="{StaticResource TextPrimary}"
+                    CornerRadius="12"
+                    HeightRequest="44" />
+        </Grid>
 
         <Label x:Name="ErrorLabel"
-               Grid.Row="2"
+               Grid.Row="4"
                TextColor="{StaticResource ErrorColor}"
                FontSize="13"
                IsVisible="False" />
 
-        <Grid Grid.Row="3"
+        <Grid Grid.Row="5"
               ColumnDefinitions="*,*"
               ColumnSpacing="12">
             <Button Grid.Column="0"

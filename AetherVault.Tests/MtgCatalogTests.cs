@@ -56,6 +56,19 @@ public sealed class MtgCatalogTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task GetFullCardPackageAsync_KnownUuid_ReturnsCardWithoutLoadingRulings()
+    {
+        await using var catalog = await OpenCatalogAsync(includePrices: false);
+
+        var package = await catalog.Cards.GetFullCardPackageAsync(BoltUuid);
+
+        Assert.Single(package);
+        Assert.Equal(BoltUuid, package[0].Uuid);
+        Assert.Equal("Lightning Bolt", package[0].Name);
+        Assert.Empty(package[0].Rulings);
+    }
+
+    [Fact]
     public async Task GetCardDetailsAsync_UnknownUuid_ReturnsEmptyCard()
     {
         await using var catalog = await OpenCatalogAsync(includePrices: false);

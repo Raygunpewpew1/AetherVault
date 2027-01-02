@@ -7,17 +7,25 @@ public partial class CreateDeckPage : ContentPage
 {
     private readonly DeckBuilderService _deckService;
     private readonly TaskCompletionSource<int?> _tcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly List<string> _formatLabels;
+    private readonly Dictionary<DeckFormat, Button> _formatChips = [];
 
-    private static readonly DeckFormat[] Formats =
+    private DeckFormat _selectedFormat = DeckFormat.Commander;
+    private int _existingDeckCount;
+    private string _defaultName = DeckDefaultName.FromDeckCount(0);
+
+    private static readonly DeckFormat[] PrimaryFormats =
     [
         DeckFormat.Commander,
         DeckFormat.Standard,
         DeckFormat.Modern,
         DeckFormat.Pioneer,
+        DeckFormat.Pauper,
+    ];
+
+    private static readonly DeckFormat[] MoreFormats =
+    [
         DeckFormat.Legacy,
         DeckFormat.Vintage,
-        DeckFormat.Pauper,
         DeckFormat.PauperCommander,
         DeckFormat.Oathbreaker,
         DeckFormat.Brawl,
@@ -29,29 +37,87 @@ public partial class CreateDeckPage : ContentPage
     {
         InitializeComponent();
         _deckService = deckService;
-
-        _formatLabels = Formats.Select(f => f.ToDisplayName()).ToList();
-        FormatPicker.ItemsSource = _formatLabels;
-        FormatPicker.SelectedItem = _formatLabels[0]; // Commander pre-selected
-        FormatPicker.SelectedItemChanged += (_, _) => UpdateFormatDescription();
-        UpdateFormatDescription();
+        BuildFormatChips();
+        SelectFormat(DeckFormat.Commander);
+        NameEntry.Text = _defaultName;
     }
 
-    private void UpdateFormatDescription()
+    protected override void OnAppearing()
     {
-        FormatDescriptionLabel.Text = GetFormatDescription(GetSelectedFormat());
+        base.OnAppearing();
+        SafeAsync.Run(PrefillDefaultNameAsync, "CreateDeck.OnAppearing");
     }
 
-    private DeckFormat GetSelectedFormat()
+    private async Task PrefillDefaultNameAsync()
     {
-        if (FormatPicker.SelectedItem is string label)
+        await RefreshDefaultNameAsync();
+    }
+
+    private async Task RefreshDefaultNameAsync()
+    {
+        try
         {
-            int index = _formatLabels.IndexOf(label);
-            if (index >= 0)
-                return Formats[index];
+            var decks = await _deckService.GetDecksAsync();
+            _existingDeckCount = decks.Count;
+        }
+        catch
+        {
+            _existingDeckCount = 0;
         }
 
-        return DeckFormat.Commander;
+        string previousDefault = _defaultName;
+        _defaultName = DeckDefaultName.FromDeckCount(_existingDeckCount);
+
+        string current = NameEntry.Text?.Trim() ?? string.Empty;
+        if (current.Length == 0 || current == previousDefault)
+            NameEntry.Text = _defaultName;
+    }
+
+    private void BuildFormatChips()
+    {
+        foreach (var format in PrimaryFormats)
+            PrimaryFormatChips.Add(CreateFormatChip(format));
+
+        foreach (var format in MoreFormats)
+            MoreFormatChips.Add(CreateFormatChip(format));
+    }
+
+    private Button CreateFormatChip(DeckFormat format)
+    {
+        var chip = new Button
+        {
+            Text = format.ToDisplayName(),
+            FontSize = 13,
+            Padding = new Thickness(12, 8),
+            CornerRadius = 16,
+            Margin = new Thickness(0, 0, 8, 8),
+            BorderWidth = 1,
+            CommandParameter = format,
+        };
+        chip.Clicked += OnFormatChipClicked;
+        _formatChips[format] = chip;
+        return chip;
+    }
+
+    private void OnFormatChipClicked(object? sender, EventArgs e)
+    {
+        if (sender is Button { CommandParameter: DeckFormat format })
+            SelectFormat(format);
+    }
+
+    private void SelectFormat(DeckFormat format)
+    {
+        _selectedFormat = format;
+        foreach (var (chipFormat, chip) in _formatChips)
+        {
+            bool selected = chipFormat == format;
+            chip.BackgroundColor = selected ? Palette.Accent : Palette.CardBackground;
+            chip.TextColor = selected ? Palette.OnPrimary : Palette.TextPrimary;
+            chip.BorderColor = selected ? Palette.Primary : Palette.PanelStroke;
+            chip.FontAttributes = selected ? FontAttributes.Bold : FontAttributes.None;
+        }
+
+        FormatDescriptionLabel.Text = GetFormatDescription(format);
     }
 
     /// <summary>Short, friendly primer per format so first-time builders know what they're signing up for.</summary>
@@ -87,26 +153,24 @@ public partial class CreateDeckPage : ContentPage
     /// <summary>Awaitable result: new deck ID, or null if cancelled.</summary>
     public Task<int?> WaitForResultAsync() => _tcs.Task;
 
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+        _tcs.TrySetResult(null);
+    }
+
     private void OnCreateClicked(object? sender, EventArgs e) =>
         SafeAsync.Run(OnCreateClickedAsync, "CreateDeck.OnCreateClicked");
 
     private async Task OnCreateClickedAsync()
     {
-        var name = NameEntry.Text?.Trim() ?? "";
-        if (string.IsNullOrEmpty(name))
-        {
-            ErrorLabel.Text = "Please enter a deck name.";
-            ErrorLabel.IsVisible = true;
-            return;
-        }
-
+        await RefreshDefaultNameAsync();
+        var name = DeckDefaultName.Resolve(NameEntry.Text, _existingDeckCount);
         ErrorLabel.IsVisible = false;
 
         try
         {
-            var format = GetSelectedFormat();
-            var description = DescriptionEntry.Text?.Trim() ?? "";
-            int newId = await _deckService.CreateDeckAsync(name, format, description);
+            int newId = await _deckService.CreateDeckAsync(name, _selectedFormat);
             _tcs.TrySetResult(newId);
             await Navigation.PopModalAsync();
         }

@@ -28,6 +28,9 @@ public partial class MtgJsonDecksViewModel : BaseViewModel
     private ObservableCollection<MtgJsonDeckListEntry> _filteredDecks = [];
 
     [ObservableProperty]
+    private ObservableCollection<MtgJsonDeckProductGroup> _filteredDeckGroups = [];
+
+    [ObservableProperty]
     private string _searchText = "";
 
     [ObservableProperty]
@@ -109,7 +112,7 @@ public partial class MtgJsonDecksViewModel : BaseViewModel
             {
                 if (gen != _deckCatalogGeneration) return;
                 if (typeSnap != SelectedDeckType || textSnap != SearchText) return;
-                FilteredDecks = new ObservableCollection<MtgJsonDeckListEntry>(filtered);
+                ApplyFilteredDecks(filtered);
             });
             LogDiag($"LoadDeckList applyFilteredMs={applySw.ElapsedMilliseconds} totalMs={loadSw.ElapsedMilliseconds}");
         }
@@ -140,10 +143,18 @@ public partial class MtgJsonDecksViewModel : BaseViewModel
             source = source.Where(d =>
                 d.Name.Contains(q, StringComparison.OrdinalIgnoreCase) ||
                 (d.Type?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                (d.Code?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false));
+                (d.Code?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                MtgJsonDeckProductGrouping.ProductTitle(d).Contains(q, StringComparison.OrdinalIgnoreCase));
         }
 
         return source.ToList();
+    }
+
+    private void ApplyFilteredDecks(List<MtgJsonDeckListEntry> filtered)
+    {
+        FilteredDecks = new ObservableCollection<MtgJsonDeckListEntry>(filtered);
+        FilteredDeckGroups = new ObservableCollection<MtgJsonDeckProductGroup>(
+            MtgJsonDeckProductGrouping.Group(filtered));
     }
 
     private async Task RunFilterAndApplyAsync(bool immediate, CancellationToken ct)
@@ -212,7 +223,7 @@ public partial class MtgJsonDecksViewModel : BaseViewModel
                 return;
             }
 
-            FilteredDecks = new ObservableCollection<MtgJsonDeckListEntry>(filtered);
+            ApplyFilteredDecks(filtered);
         });
         LogDiag($"Filter apply mainThreadMs={applySw.ElapsedMilliseconds} totalMs={totalSw.ElapsedMilliseconds}");
     }

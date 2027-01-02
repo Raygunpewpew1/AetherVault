@@ -42,27 +42,53 @@ public sealed class PriceService : IPriceService, IDisposable
 
     public void AllowPriceStartup()
     {
-        if (_gate.MtgDatabaseUpdating)
-        {
+        if (!_gate.TryAllowPriceStartup())
             Logger.LogStuff("Price startup deferred: card database update in progress.", LogLevel.Info);
-            return;
-        }
+    }
 
-        _gate.PriceStartupAllowed = true;
+    public void StartPricesInBackground()
+    {
+        if (!CanRunPriceWork())
+            return;
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await InitializePricesAsync().ConfigureAwait(false);
+                if (PricePreferences.CollectionPriceDisplayEnabled)
+                    await WarmCollectionPriceCachesAsync().ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                Logger.LogStuff($"Background price start failed: {ex.Message}", LogLevel.Warning);
+            }
+        });
     }
 
     public async Task InitializePricesAsync()
     {
-        if (!PricePreferences.PricesDataEnabled || !_gate.PriceStartupAllowed)
+        if (!CanRunPriceWork())
             return;
 
         await _priceInitLock.WaitAsync();
         try
         {
+            if (!CanRunPriceWork())
+                return;
+
             if (_priceManager != null) return;
 
             _priceManager = new CardPriceManager();
+            _priceManager.SetCanRunPriceSync(CanRunPriceWork);
             await _priceManager.InitializeAsync();
+
+            if (!CanRunPriceWork())
+            {
+                _priceManager.Dispose();
+                _priceManager = null;
+                return;
+            }
 
             _priceManager.OnProgress = (msg, pct) => OnPriceSyncProgress?.Invoke(msg, pct);
             _priceManager.OnDatabaseUpdateAvailable = version => OnDatabaseUpdateAvailable?.Invoke(version);
@@ -102,8 +128,13 @@ public sealed class PriceService : IPriceService, IDisposable
         await _priceInitLock.WaitAsync();
         try
         {
-            _priceManager?.Dispose();
+            var manager = _priceManager;
             _priceManager = null;
+            if (manager != null)
+            {
+                await manager.CancelAndWaitAsync().ConfigureAwait(false);
+                manager.Dispose();
+            }
             ClearWarmCollectionPrices();
         }
         finally
@@ -114,22 +145,10 @@ public sealed class PriceService : IPriceService, IDisposable
 
     public void NotifyAppResumedForPrices()
     {
-        if (!PricePreferences.PricesDataEnabled || !_gate.PriceStartupAllowed)
+        if (!CanRunPriceWork())
             return;
 
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                await InitializePricesAsync();
-                if (PricePreferences.SyncPending && _priceManager != null)
-                    _priceManager.CheckForUpdates();
-            }
-            catch (Exception ex)
-            {
-                Logger.LogStuff($"Price resume check failed: {ex.Message}", LogLevel.Warning);
-            }
-        });
+        StartPricesInBackground();
     }
 
     public async Task MarkDatabaseUpdatedAsync()
@@ -254,6 +273,9 @@ public sealed class PriceService : IPriceService, IDisposable
 
     public bool HasActivePriceManager => _priceManager != null;
 
+    private bool CanRunPriceWork() =>
+        PricePreferences.PricesDataEnabled && _gate.CanStartPrices;
+
     private static string VendorKeyForWarmCache()
     {
         var p = PriceDisplayHelper.GetVendorPriority();
@@ -287,6 +309,7 @@ public sealed class PriceService : IPriceService, IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        _priceManager?.Cancel();
         _priceManager?.Dispose();
         _priceInitLock.Dispose();
     }

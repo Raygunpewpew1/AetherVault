@@ -13,6 +13,7 @@ public interface IPriceService
 
     void AllowPriceStartup();
     Task InitializePricesAsync();
+    void StartPricesInBackground();
     Task DisablePricesSubsystemAsync();
     Task StopPricesSubsystemAsync();
     void NotifyAppResumedForPrices();

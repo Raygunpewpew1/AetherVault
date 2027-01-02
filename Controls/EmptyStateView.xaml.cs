@@ -2,6 +2,7 @@ namespace AetherVault.Controls;
 
 /// <summary>
 /// Reusable empty state: tinted SVG icon (<see cref="Core.Icons"/>) + message + optional secondary.
+/// Set <see cref="ActionText"/> to show a primary action button.
 /// </summary>
 public partial class EmptyStateView : ContentView
 {
@@ -14,6 +15,12 @@ public partial class EmptyStateView : ContentView
     public static readonly BindableProperty IconGlyphProperty = BindableProperty.Create(
         nameof(IconGlyph), typeof(string), typeof(EmptyStateView), string.Empty,
         propertyChanged: (b, _, _) => ((EmptyStateView)b).UpdateIconVisibility());
+
+    public static readonly BindableProperty ActionTextProperty = BindableProperty.Create(
+        nameof(ActionText), typeof(string), typeof(EmptyStateView), string.Empty,
+        propertyChanged: (b, _, _) => ((EmptyStateView)b).UpdateActionVisibility());
+
+    public event EventHandler? ActionClicked;
 
     public string Message
     {
@@ -34,6 +41,13 @@ public partial class EmptyStateView : ContentView
         set => SetValue(IconGlyphProperty, value);
     }
 
+    /// <summary>When set, shows a primary action button with this label.</summary>
+    public string ActionText
+    {
+        get => (string)GetValue(ActionTextProperty);
+        set => SetValue(ActionTextProperty, value);
+    }
+
     public EmptyStateView()
     {
         InitializeComponent();
@@ -45,9 +59,19 @@ public partial class EmptyStateView : ContentView
             IconImage.IsVisible = !string.IsNullOrEmpty(IconGlyph);
     }
 
+    private void UpdateActionVisibility()
+    {
+        if (ActionButton != null)
+            ActionButton.IsVisible = !string.IsNullOrWhiteSpace(ActionText);
+    }
+
+    private void OnActionButtonClicked(object? sender, EventArgs e) =>
+        ActionClicked?.Invoke(this, e);
+
     protected override void OnParentSet()
     {
         base.OnParentSet();
         UpdateIconVisibility();
+        UpdateActionVisibility();
     }
 }

@@ -68,11 +68,41 @@ public partial class DeckAddCardsPage : ContentPage
         base.OnDisappearing();
     }
 
+    protected override bool OnBackButtonPressed()
+    {
+        if (_addCardsVm.HasStagedAddItems)
+        {
+            SafeAsync.Run(OnDoneClickedAsync, "DeckAddCards.OnBackButtonPressed");
+            return true;
+        }
+
+        return base.OnBackButtonPressed();
+    }
+
     private void OnDoneClicked(object? sender, EventArgs e) =>
         SafeAsync.Run(OnDoneClickedAsync, "DeckAddCards.OnDoneClicked");
 
     private async Task OnDoneClickedAsync()
     {
+        if (_addCardsVm.HasStagedAddItems)
+        {
+            const string cancel = "Cancel";
+            string pick = await DisplayActionSheetAsync(
+                Constants.UserMessages.DeckAddStagedDoneTitle,
+                cancel,
+                null,
+                Constants.UserMessages.DeckAddStagedDoneAdd,
+                Constants.UserMessages.DeckAddStagedDoneDiscard);
+            if (string.IsNullOrEmpty(pick) || pick == cancel)
+                return;
+            if (pick == Constants.UserMessages.DeckAddStagedDoneAdd)
+            {
+                await _addCardsVm.AddStagedCardsToDeckCommand.ExecuteAsync(null);
+                if (_addCardsVm.HasStagedAddItems)
+                    return;
+            }
+        }
+
         _addCardsVm.ClearAddCardSearch();
 
         if (_dismissModal != null)

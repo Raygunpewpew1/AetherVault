@@ -39,6 +39,10 @@ public record LegalityItem(string Format, LegalityStatus Status)
 public partial class CardDetailViewModel : BaseViewModel
 {
     private int _imageLoadGeneration;
+    private int _loadGeneration;
+    private bool _rulingsLoaded;
+    private bool _otherPrintingsStripRevealed;
+    private string? _legalitiesUuid;
     private readonly ICatalogLifecycleService _catalog;
     private readonly ICardSearchService _cardSearch;
     private readonly ICollectionService _collection;
@@ -116,15 +120,15 @@ public partial class CardDetailViewModel : BaseViewModel
     public partial bool IsSetSymbolVisible { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasOtherPrintings))]
-    [NotifyPropertyChangedFor(nameof(ShowOtherPrintingsSection))]
-    [NotifyPropertyChangedFor(nameof(ShowSeeAllPrintings))]
-    [NotifyPropertyChangedFor(nameof(SeeAllPrintingsLabel))]
+    [NotifyPropertyChangedFor(nameof(ShowOtherPrintingsStrip))]
     public partial List<OtherPrintingSummary> OtherPrintings { get; set; } = [];
 
-    public bool HasOtherPrintings => OtherPrintings.Count > 0;
+    public bool HasOtherPrintings => OtherPrintingsTotalCount > 0;
+
+    public bool ShowOtherPrintingsStrip => OtherPrintings.Count > 0;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasOtherPrintings))]
     [NotifyPropertyChangedFor(nameof(ShowOtherPrintingsSection))]
     [NotifyPropertyChangedFor(nameof(ShowSeeAllPrintings))]
     [NotifyPropertyChangedFor(nameof(SeeAllPrintingsLabel))]
@@ -173,7 +177,7 @@ public partial class CardDetailViewModel : BaseViewModel
                 await Launcher.OpenAsync(uri);
         }, "CardDetail.OpenLink"));
 
-    public bool HasRulings => Card?.Rulings != null && Card.Rulings.Count > 0;
+    public bool HasRulings => _rulingsLoaded && Card?.Rulings != null && Card.Rulings.Count > 0;
 
     public bool HasPurchaseLinks => PurchaseLinks.Count > 0;
 
@@ -243,6 +247,7 @@ public partial class CardDetailViewModel : BaseViewModel
     /// </summary>
     public void Cleanup()
     {
+        Interlocked.Increment(ref _loadGeneration);
         Interlocked.Increment(ref _imageLoadGeneration);
         _prices.OnPricesUpdated -= HandlePricesUpdated;
         CardImage = null;
@@ -264,22 +269,26 @@ public partial class CardDetailViewModel : BaseViewModel
     {
         if (!await _catalog.EnsureInitializedAsync()) return;
 
+        var generation = Interlocked.Increment(ref _loadGeneration);
         IsBusy = true;
         var loadSucceeded = false;
         Interlocked.Increment(ref _imageLoadGeneration);
 
         try
         {
+            ResetDeferredDetails();
             CardImage = null;
             CardImageLoadFailed = false;
             DeckClaims = [];
 
-            // Load full card with rulings
-            var mainCard = await _cardSearch.GetCardWithRulingsAsync(uuid);
+            // Show the card row and faces first. Rulings, printings, and legality cells wait.
+            var package = await _cardSearch.GetFullCardPackageAsync(uuid);
+            if (!IsLoadCurrent(generation)) return;
+
+            var mainCard = package.FirstOrDefault(card => card.Uuid == uuid)
+                ?? (package.Length > 0 ? package[0] : new Card());
             Card = mainCard;
 
-            // Load faces
-            var package = await _cardSearch.GetFullCardPackageAsync(uuid);
             if (package.Length > 0)
             {
                 // MELD CARD FILTER: Only show current card + meld result (not the other piece)
@@ -323,20 +332,9 @@ public partial class CardDetailViewModel : BaseViewModel
             }
             // Faces setter already notifies CurrentFace via NotifyPropertyChangedFor
 
-            // Check collection status
-            IsInCollection = await _collection.IsInCollectionAsync(uuid);
-
-            // Load image
-            await LoadCardImageAsync();
-
-            // Load price
-            await LoadPriceAsync();
-
             UpdateCardDetails();
-
             UpdateGalleryState();
-
-            loadSucceeded = true;
+            loadSucceeded = !string.IsNullOrEmpty(mainCard.Uuid);
         }
         catch (Exception ex)
         {
@@ -344,14 +342,104 @@ public partial class CardDetailViewModel : BaseViewModel
         }
         finally
         {
-            IsBusy = false;
+            if (IsLoadCurrent(generation))
+                IsBusy = false;
         }
 
-        if (loadSucceeded)
+        if (!loadSucceeded || !IsLoadCurrent(generation))
+            return;
+
+        _ = LoadPresentationAsync(generation, uuid);
+        _ = LoadRulingsAsync(generation, uuid);
+        _ = LoadOtherPrintingsAsync(generation, uuid);
+        _ = LoadDeckClaimsAsync(generation, uuid);
+    }
+
+    private bool IsLoadCurrent(int generation) => generation == Volatile.Read(ref _loadGeneration);
+
+    private void ResetDeferredDetails()
+    {
+        _rulingsLoaded = false;
+        OnPropertyChanged(nameof(HasRulings));
+        Legalities = [];
+        _legalitiesUuid = null;
+        PurchaseLinks = [];
+        KeywordHelpRows = [];
+        OtherPrintings = [];
+        OtherPrintingsTotalCount = 0;
+        IsOtherPrintingsLoading = false;
+        _allOtherPrintings = [];
+        _otherPrintingsStripRevealed = false;
+        PriceDisplay = "";
+        IsPriceVisible = false;
+        IsInCollection = false;
+        CombinedText = "";
+        IsTextVisible = false;
+        DeckClaims = [];
+    }
+
+    /// <summary>Image, collection badge, and price can arrive after the card text is already on screen.</summary>
+    private async Task LoadPresentationAsync(int generation, string uuid)
+    {
+        try
         {
-            _ = LoadOtherPrintingsAsync(uuid);
-            _ = LoadDeckClaimsAsync(uuid);
+            var imageTask = LoadCardImageAsync();
+            var collectionTask = _collection.IsInCollectionAsync(uuid);
+            var priceTask = LoadPriceAsync();
+            await Task.WhenAll(imageTask, collectionTask, priceTask);
+            if (!IsLoadCurrent(generation)) return;
+
+            IsInCollection = await collectionTask;
         }
+        catch (Exception ex)
+        {
+            Logger.LogStuff($"Card detail presentation load error: {ex.Message}", LogLevel.Warning);
+        }
+    }
+
+    private async Task LoadRulingsAsync(int generation, string uuid)
+    {
+        try
+        {
+            var rulings = await _cardSearch.GetCardRulingsAsync(uuid);
+            if (!IsLoadCurrent(generation)) return;
+
+            await MainThread.InvokeOnMainThreadAsync(() =>
+            {
+                if (!IsLoadCurrent(generation)) return;
+                Card.Rulings = [.. rulings];
+                _rulingsLoaded = true;
+                OnPropertyChanged(nameof(HasRulings));
+                OnPropertyChanged(nameof(Card));
+            });
+        }
+        catch (Exception ex)
+        {
+            Logger.LogStuff($"Card rulings load failed: {ex.Message}", LogLevel.Warning);
+        }
+    }
+
+    /// <summary>Builds the format list the first time the legality section is opened.</summary>
+    public void EnsureLegalitiesLoaded()
+    {
+        if (string.IsNullOrEmpty(Card.Uuid))
+            return;
+        if (Legalities.Count > 0 && _legalitiesUuid == Card.Uuid)
+            return;
+
+        Legalities = GetLegalityList();
+        _legalitiesUuid = Card.Uuid;
+    }
+
+    /// <summary>Creates the printing thumbnails the first time that strip is on screen.</summary>
+    public void RevealOtherPrintingsStrip()
+    {
+        if (_otherPrintingsStripRevealed)
+            return;
+
+        _otherPrintingsStripRevealed = true;
+        if (_allOtherPrintings.Count > 0)
+            OtherPrintings = OtherPrintingDisplay.BuildStrip(_allOtherPrintings);
     }
 
     /// <summary>Reloads which decks claim the printing currently on screen.</summary>
@@ -360,15 +448,15 @@ public partial class CardDetailViewModel : BaseViewModel
         var uuid = Card?.Uuid;
         if (string.IsNullOrEmpty(uuid))
             return Task.CompletedTask;
-        return LoadDeckClaimsAsync(uuid);
+        return LoadDeckClaimsAsync(Volatile.Read(ref _loadGeneration), uuid);
     }
 
-    private async Task LoadDeckClaimsAsync(string uuid)
+    private async Task LoadDeckClaimsAsync(int generation, string uuid)
     {
         try
         {
             var claims = await _decks.GetDecksClaimingCardAsync(uuid);
-            if (!string.Equals(Card.Uuid, uuid, StringComparison.Ordinal))
+            if (!IsLoadCurrent(generation) || !string.Equals(Card.Uuid, uuid, StringComparison.Ordinal))
                 return;
 
             var rows = claims
@@ -377,7 +465,7 @@ public partial class CardDetailViewModel : BaseViewModel
 
             await MainThread.InvokeOnMainThreadAsync(() =>
             {
-                if (!string.Equals(Card.Uuid, uuid, StringComparison.Ordinal))
+                if (!IsLoadCurrent(generation) || !string.Equals(Card.Uuid, uuid, StringComparison.Ordinal))
                     return;
                 DeckClaims = rows;
             });
@@ -387,7 +475,7 @@ public partial class CardDetailViewModel : BaseViewModel
             Logger.LogStuff($"Deck claims load failed: {ex.Message}", LogLevel.Warning);
             await MainThread.InvokeOnMainThreadAsync(() =>
             {
-                if (string.Equals(Card.Uuid, uuid, StringComparison.Ordinal))
+                if (IsLoadCurrent(generation) && string.Equals(Card.Uuid, uuid, StringComparison.Ordinal))
                     DeckClaims = [];
             });
         }
@@ -460,42 +548,57 @@ public partial class CardDetailViewModel : BaseViewModel
         // Purchase Links
         PurchaseLinks = GetPurchaseLinks();
 
-        // Legalities
-        Legalities = GetLegalityList();
+        // Keep an already-opened legality list in sync when the face or card changes.
+        if (Legalities.Count > 0)
+        {
+            Legalities = GetLegalityList();
+            _legalitiesUuid = Card.Uuid;
+        }
 
         KeywordHelpRows = BuildKeywordHelpRows(Faces);
 
         DeckSynergyHintLine = _deckSynergyNavigationContext.GetOverlapHint(CurrentFace) ?? "";
     }
 
-    private async Task LoadOtherPrintingsAsync(string currentUuid)
+    private async Task LoadOtherPrintingsAsync(int generation, string currentUuid)
     {
         var oracleId = Card.ScryfallOracleId;
         await MainThread.InvokeOnMainThreadAsync(() =>
         {
+            if (!IsLoadCurrent(generation)) return;
             IsOtherPrintingsLoading = true;
             OtherPrintings = [];
             OtherPrintingsTotalCount = 0;
             _allOtherPrintings = [];
         });
 
+        if (!IsLoadCurrent(generation))
+            return;
+
         if (string.IsNullOrWhiteSpace(oracleId))
         {
-            await MainThread.InvokeOnMainThreadAsync(() => IsOtherPrintingsLoading = false);
+            await MainThread.InvokeOnMainThreadAsync(() =>
+            {
+                if (IsLoadCurrent(generation))
+                    IsOtherPrintingsLoading = false;
+            });
             return;
         }
 
         try
         {
             var rows = await _cardSearch.GetOtherPrintingsAsync(oracleId, currentUuid);
+            if (!IsLoadCurrent(generation)) return;
+
             var all = rows.Count > 0 ? rows.ToList() : [];
             var strip = OtherPrintingDisplay.BuildStrip(all);
 
             await MainThread.InvokeOnMainThreadAsync(() =>
             {
+                if (!IsLoadCurrent(generation)) return;
                 _allOtherPrintings = all;
                 OtherPrintingsTotalCount = all.Count;
-                OtherPrintings = strip;
+                OtherPrintings = _otherPrintingsStripRevealed ? strip : [];
                 IsOtherPrintingsLoading = false;
             });
         }
@@ -504,6 +607,7 @@ public partial class CardDetailViewModel : BaseViewModel
             Logger.LogStuff($"Other printings load failed: {ex.Message}", LogLevel.Warning);
             await MainThread.InvokeOnMainThreadAsync(() =>
             {
+                if (!IsLoadCurrent(generation)) return;
                 OtherPrintings = [];
                 OtherPrintingsTotalCount = 0;
                 _allOtherPrintings = [];
@@ -890,7 +994,7 @@ public partial class CardDetailViewModel : BaseViewModel
         await _collection.AddCardToCollectionAsync(Card.Uuid, quantity);
         IsInCollection = true;
         AddedToCollection?.Invoke(Card.Uuid);
-        _ = LoadOtherPrintingsAsync(Card.Uuid);
+        _ = LoadOtherPrintingsAsync(Volatile.Read(ref _loadGeneration), Card.Uuid);
     }
 
     public async Task AddToCollectionWithFinishAsync(int quantity, bool isFoil, bool isEtched)
@@ -898,7 +1002,7 @@ public partial class CardDetailViewModel : BaseViewModel
         await _collection.UpdateCardQuantityAsync(Card.Uuid, quantity, isFoil, isEtched);
         IsInCollection = quantity > 0;
         AddedToCollection?.Invoke(Card.Uuid);
-        _ = LoadOtherPrintingsAsync(Card.Uuid);
+        _ = LoadOtherPrintingsAsync(Volatile.Read(ref _loadGeneration), Card.Uuid);
     }
 
     [RelayCommand]
@@ -906,7 +1010,7 @@ public partial class CardDetailViewModel : BaseViewModel
     {
         await _collection.RemoveCardFromCollectionAsync(Card.Uuid);
         IsInCollection = false;
-        _ = LoadOtherPrintingsAsync(Card.Uuid);
+        _ = LoadOtherPrintingsAsync(Volatile.Read(ref _loadGeneration), Card.Uuid);
     }
 
     public List<PurchaseLink> GetPurchaseLinks()
